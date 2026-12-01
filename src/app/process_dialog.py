@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (QSlider, QCheckBox, QComboBox, QDialog, QDialogBu
 from src.mosaic import apply_mosaic, recommended_block
 from src.video_io import nvenc_available, read_frame_at
 
+from src.model_registry import ACTIVE_WORD, RegistryError, active_id, resolve
 from src.paths import data_dir
 
 from .job_runner import PROJECT_ROOT, ProcessSettings
@@ -246,7 +247,16 @@ class ProcessDialog(QDialog):
                                "model.onnx)을 표준 모델과 같이 쓸 때 여기에 넣습니다. 그러면 얼굴 옵션과 성기 탐지는 표준 모델이, "
                                "학습한 대상은 이 모델이 찾고, 두 결과를 모두 가립니다. 같은 폴더에 같은 이름의 .labels.json 파일이 "
                                "있어야 합니다. 모델을 하나 더 돌리는 만큼 느려집니다.")
-        form.addRow("  추가 탐지 모델 (.onnx)", path_row(self.xmodel, self._browse_xmodel))
+        xrow = path_row(self.xmodel, self._browse_xmodel)
+        use_active = QPushButton("사용 중인 학습 모델")
+        use_active.setToolTip("모델 저장소에서 '사용 중'으로 지정한 학습 모델을 씁니다(칸에 active 라고 들어갑니다). 나중에 다른 모델로 "
+                              "바꾸거나 되돌리면 이 설정은 그대로 두어도 바뀐 모델을 따라갑니다. 처리할 때마다 모델 파일이 등록했을 때와 "
+                              "같은지 확인합니다.")
+        use_active.clicked.connect(lambda: self.xmodel.setText(ACTIVE_WORD))
+        xrow.layout().addWidget(use_active)
+        mid = active_id()
+        self.xmodel.setPlaceholderText(f"비워 두면 사용 안 함 (사용 중인 학습 모델: {mid})" if mid else "비워 두면 사용 안 함")
+        form.addRow("  추가 탐지 모델 (.onnx)", xrow)
         self.nmodel.textChanged.connect(lambda t: self.nres.setEnabled(bool(t.strip())))
         self.nres.setEnabled(bool(st.nudenet_model))
         self.ndev = combo((("자동 (그래픽카드를 쓸 수 있으면 그래픽카드, 아니면 CPU)", "auto"),
@@ -442,9 +452,20 @@ def validate_settings(st: ProcessSettings, video_path: str, needs_sam2: bool) ->
     if st.use_nudenet:
         if st.nudenet_model and not os.path.isfile(st.nudenet_model):
             probs.append("탐지 모델 파일을 찾을 수 없습니다. 칸을 비워 기본 모델을 쓰거나, 실제로 있는 .onnx 파일을 선택하세요.")
-        if st.extra_model and not os.path.isfile(st.extra_model):
+        extra_path = st.extra_model
+        if st.extra_model == ACTIVE_WORD:
+            try:
+                extra_path = resolve(ACTIVE_WORD)
+            except RegistryError as e:
+                extra_path = ""
+                probs.append("추가 탐지 모델을 'active'(사용 중인 학습 모델)로 지정했지만 쓸 수 없습니다: "
+                             + ("사용 중으로 지정된 모델이 없습니다. tools/model_registry.py activate 로 지정하거나 칸을 비우세요."
+                                if "no trained model is active" in str(e) else str(e)))
+        if st.extra_model == ACTIVE_WORD and not extra_path:
+            pass
+        elif st.extra_model and not os.path.isfile(extra_path):
             probs.append("추가 탐지 모델 파일을 찾을 수 없습니다. 칸을 비우거나, 실제로 있는 .onnx 파일을 선택하세요.")
-        elif st.extra_model and not os.path.isfile(os.path.splitext(st.extra_model)[0] + ".labels.json"):
+        elif st.extra_model and not os.path.isfile(os.path.splitext(extra_path)[0] + ".labels.json"):
             probs.append("추가 탐지 모델 옆에 같은 이름의 .labels.json 파일이 없습니다. 학습 결과 폴더의 model.labels.json을 "
                          "모델과 같은 이름으로 같은 폴더에 두세요.")
         if not st.nudenet_model and st.nudenet_res != 320:

@@ -81,7 +81,9 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--extra-model", action="append", default=[],
                    help="another detector model (onnx) run on every frame in addition to the main one, e.g. a model trained "
                         "with training/train.py next to the standard NudeNet model (repeatable). Its class list and input size "
-                        "come from <model>.labels.json; without that file it is treated as a NudeNet model of --nudenet-res")
+                        "come from <model>.labels.json; without that file it is treated as a NudeNet model of --nudenet-res. "
+                        "The word 'active' (or a registry id) means the model that is active in the model registry "
+                        "(tools/model_registry.py)")
     g.add_argument("--nudenet-model", help="path to a different NudeNet onnx (e.g. 640m)")
     g.add_argument("--nudenet-res", type=int, default=320, help="inference resolution of that model")
     g.add_argument("--nudenet-device", choices=["auto", "cuda", "cpu"], default="auto",
@@ -147,6 +149,12 @@ def main(argv=None) -> int:
         from src.video_io import resolve_encoder
         a.encoder = resolve_encoder("auto")          # resolved before the settings are hashed: the job records the real encoder
         logging.info("encoder: auto -> %s", a.encoder)
+    if a.extra_model:                     # "active" or a registry id -> the registered file, checked against its recorded hash
+        from src.model_registry import RegistryError, resolve
+        try:
+            a.extra_model = [resolve(m) for m in a.extra_model]
+        except RegistryError as e:
+            parser.error(f"--extra-model: {e}")
     if not a.output:
         a.output = data_dir("output", os.path.splitext(os.path.basename(a.input))[0] + "_censored.mp4")
     cfg = Config(

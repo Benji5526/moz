@@ -68,6 +68,25 @@ Ultralytics는 AGPL-3.0이다. 이 폴더의 스크립트와 여기서 만든 �
 5. **앱에서 쓰기**: `model.onnx`와 `model.labels.json`을 같은 폴더(예: `models/`)에 같은 이름으로 두고
    (`내모델.onnx`, `내모델.labels.json`), 처리 설정 창의 "추가 탐지 모델"에서 고른다.
 
+## 모델 관리 (새 모델을 바로 쓰지 않는다)
+
+학습한 모델은 저장소(`models/registry`)에 등록하고, 단계를 거쳐야 앱에서 쓸 수 있다.
+
+    후보(candidate) → 평가됨(evaluated) → 승인됨(approved) → 사용 중(active)        어느 단계에서든 탈락(rejected) 가능
+
+    .venv\Scripts\python.exe tools\model_registry.py add C:\moz-data\training\runs\이름\train --id 모델이름
+    .venv\Scripts\python.exe training\evaluate.py 이름 models\registry\모델이름\model.onnx --standard -o logs\eval_모델이름.json
+    .venv\Scripts\python.exe tools\model_registry.py evaluated 모델이름 logs\eval_모델이름.json
+    .venv\Scripts\python.exe tools\model_registry.py approve 모델이름 --note "확인한 내용"
+    .venv\Scripts\python.exe tools\model_registry.py activate 모델이름
+
+- 승인은 평가 결과가 `better`일 때만 된다. 그렇지 않은데 쓰려면 `--force --note "이유"`가 필요하고 기록에 남는다.
+- 앱에서는 "추가 탐지 모델" 칸의 "사용 중인 학습 모델" 버튼(칸에 `active`가 들어간다)을 쓴다. 그러면 그 시점에 사용 중인
+  모델을 따라가고, 처리할 때마다 파일이 등록했을 때와 같은지(SHA256) 확인한다.
+- 되돌리기: `tools\model_registry.py rollback` 한 줄로 직전에 쓰던 모델로 돌아간다. `deactivate`는 학습 모델을 쓰지 않는 상태.
+- 모델마다 `card.json`에 출처가 남는다: onnx의 SHA256, 학습 설정, 기반 가중치와 그 해시, Ultralytics·PyTorch 버전,
+  학습에 쓴 영상과 검증용으로 뺀 영상의 지문.
+
 ## 알아 둘 것
 
 - 클래스는 `censor` 하나다. 짝 비교는 "가려졌다"는 것만 알려 주고 그것이 얼굴인지 성기인지 체액인지는 알려 주지 않는다.

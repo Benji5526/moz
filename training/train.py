@@ -13,6 +13,7 @@ import argparse
 import json
 import os
 import shutil
+import time
 
 from common import CLASSES, DATA_DIR, RUNS_DIR, need_ultralytics
 
@@ -53,7 +54,26 @@ def _train(a) -> int:
     shutil.copy2(onnx, os.path.join(run_dir, "model.onnx"))
     with open(os.path.join(run_dir, "model.labels.json"), "w", encoding="utf-8") as fh:
         json.dump({"labels": CLASSES, "resolution": a.imgsz}, fh)
+    import hashlib
+
+    import torch
+    import ultralytics
+
+    def sha(path):
+        h = hashlib.sha256()
+        with open(path, "rb") as fh:
+            for block in iter(lambda: fh.read(1 << 20), b""):
+                h.update(block)
+        return h.hexdigest()
+    try:
+        with open(os.path.join(DATA_DIR, a.name, "manifest.json"), encoding="utf-8") as fh:
+            manifest = json.load(fh)                       # which videos (fingerprints) were trained on / held out, and how
+    except (OSError, ValueError):
+        manifest = None
     report = {"dataset": a.name, "base": os.path.basename(a.base), "epochs": a.epochs, "imgsz": a.imgsz,
+              "base_sha256": sha(a.base) if os.path.isfile(a.base) else None, "batch": a.batch,
+              "ultralytics": ultralytics.__version__, "torch": torch.__version__, "trained": time.strftime("%Y-%m-%d %H:%M:%S"),
+              "onnx_sha256": sha(os.path.join(run_dir, "model.onnx")), "manifest": manifest,
               "precision": float(m.box.mp), "recall": float(m.box.mr), "map50": float(m.box.map50), "map50_95": float(m.box.map),
               "model": os.path.join(run_dir, "model.onnx")}
     with open(os.path.join(run_dir, "report.json"), "w", encoding="utf-8") as fh:
