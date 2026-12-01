@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QPlainTextEdit, QProgressBar,
 from .ko_text import STATUS_TEXT  # noqa: F401  (also imported from here by the main window)
 from .job_runner import overall_fraction
 
-STAGE_TEXT = {"loading_models": "모델 불러오는 중 ...", "processing": "시작하는 중 ...", "finalizing": "조각을 하나로 합치고, 소리를 넣고, 결과 영상을 검증하는 중 ...", "analyze": "영상 읽기 + 자동 탐지",
+STAGE_TEXT = {"waiting_gpu": "다른 GPU 작업(학습, 다른 영상 처리, 테스트)이 끝나기를 기다리는 중 ...", "loading_models": "모델 불러오는 중 ...", "processing": "시작하는 중 ...", "finalizing": "조각을 하나로 합치고, 소리를 넣고, 결과 영상을 검증하는 중 ...", "analyze": "영상 읽기 + 자동 탐지",
               "track": "대상 추적 (SAM 2)", "render": "모자이크 입히기 + 영상 저장"}
 
 

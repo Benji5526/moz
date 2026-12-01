@@ -77,3 +77,16 @@ def video_noaudio(tmp_path_factory):
     p = str(tmp_path_factory.mktemp("vid") / "synthetic_noaudio.mp4")
     make_video(p, audio=False)
     return p
+
+
+@pytest.fixture(scope="session", autouse=True)
+def gpu_lock_for_the_session():
+    """The test suite is a GPU job like any other (real SAM 2 and detector tests, encoders): it waits for a running video job
+    or training run, and they wait for it. Two test runs never overlap. Processes started by the tests inherit the lock."""
+    from src.gpu_queue import GpuLock
+    lock = GpuLock("test suite", timeout=3 * 3600,
+                   on_wait=lambda h: print(f"\n[tests] waiting for the GPU: in use by {h.get('what')} (pid {h.get('pid')}, since {h.get('since')})",
+                                           file=sys.stderr, flush=True))
+    lock.acquire()
+    yield
+    lock.release()

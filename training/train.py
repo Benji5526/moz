@@ -28,6 +28,12 @@ def main(argv=None) -> int:
     ap.add_argument("--run", default="train")
     a = ap.parse_args(argv)
     need_ultralytics()
+    from src.gpu_queue import GpuLock
+    with GpuLock("training " + a.name, on_wait=lambda h: print(f"waiting for the GPU: in use by {h.get('what')} (since {h.get('since')})")):
+        return _train(a)
+
+
+def _train(a) -> int:
     from ultralytics import YOLO
     data = os.path.join(DATA_DIR, a.name, "data.yaml")
     if not os.path.isfile(data):

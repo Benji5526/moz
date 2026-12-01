@@ -32,6 +32,9 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--work-dir", default=data_dir("temp"),
                    help="intermediate chunks and mask caches (default: temp/ in the data folder, see src/paths.py data_root)")
     g.add_argument("--log-dir", default="logs")
+    g.add_argument("--no-gpu-lock", action="store_true",
+                   help="do not wait for other GPU jobs on this machine (training, another video job, the test suite; see "
+                        "src/gpu_queue.py). By default a job waits until the GPU is free")
     g.add_argument("--resume", action="store_true", help="continue an interrupted run (validates completed chunks first)")
     g.add_argument("--keep-temp", action="store_true", help="keep job directory after success")
     g.add_argument("--progress-json", action="store_true",
@@ -201,6 +204,22 @@ def main(argv=None) -> int:
         if not a.progress_json:
             print(json.dumps(plan, indent=1))
         return 0
+    if not a.no_gpu_lock:
+        import atexit
+
+        from src.gpu_queue import GpuBusy, GpuLock
+
+        def waiting(holder: dict):
+            logging.info("waiting for the GPU: in use by %s (pid %s, since %s)", holder.get("what"), holder.get("pid"), holder.get("since"))
+            emit({"event": "stage", "stage": "waiting_gpu"})
+            emit({"event": "warning", "text": f"waiting for another GPU job to finish: {holder.get('what')} (since {holder.get('since')})"})
+        gpu = GpuLock("video job", on_wait=waiting, should_stop=cancel_check)
+        try:
+            gpu.acquire()
+        except GpuBusy:
+            emit({"event": "finished", "exit_code": 3, "status": "cancelled", "reason": "cancelled while waiting for the GPU"})
+            return 3
+        atexit.register(gpu.release)
     tracker = detector = None
     emit({"event": "stage", "stage": "loading_models"})
     try:
