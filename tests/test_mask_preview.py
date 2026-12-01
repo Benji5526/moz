@@ -46,7 +46,7 @@ def test_preview_masks_for_one_frame(video, tmp_path):
     tr = ColorTracker((180, 320))
     objects = {"1": {"points": [CLICK30], "labels": [1]}, "2": {"points": [[5, 5]], "labels": [0]}, "3": {"points": [], "labels": []}}
     masks, skipped = preview_masks(tr, info, (320, 180), 30, objects, str(tmp_path / "f"))
-    assert set(masks) == {1} and set(skipped) == {2, 3} and "긍정" in skipped[2]
+    assert set(masks) == {1} and set(skipped) == {2, 3} and "왼쪽 클릭" in skipped[2]
     m = decode_mask(encode_mask(masks[1]), (180, 320))
     assert 600 < int(m.sum()) < 1100 and m[90, 50]                                   # the 30 px square at analysis size
     call = tr.calls[0]
@@ -229,7 +229,7 @@ def test_app_shows_the_masks_of_the_last_run(win, tmp_path):
     from src.app.job_runner import ProcessSettings
     open_clip(win)
     win.act_last.setChecked(True)                                                    # nothing kept yet
-    assert not win.act_last.isChecked() and "보관된 마스크가 없습니다" in win.statusBar().currentMessage()
+    assert not win.act_last.isChecked() and "보관된 가릴 영역이 없습니다" in win.statusBar().currentMessage()
 
     _, pts = run_job(win.test_video, tmp_path)
     win.last_settings = ProcessSettings(work_dir=str(tmp_path / "work"))
@@ -238,12 +238,12 @@ def test_app_shows_the_masks_of_the_last_run(win, tmp_path):
     assert win.act_last.isChecked()
     win.goto(30)
     ov = win.view.overlay()
-    assert len(ov["masks"]) == 1 and len(ov["boxes"]) == 1 and "지난 실행" in ov["note"] and "바뀌었습니다" not in ov["note"]
+    assert len(ov["masks"]) == 1 and len(ov["boxes"]) == 1 and "지난번 처리" in ov["note"] and "바뀌었습니다" not in ov["note"]
     win.goto(75)
     ov = win.view.overlay()
     assert not ov["masks"] and len(ov["regions"]) == 1                               # lost object: fail-closed area
     assert not win.view.grab().isNull()
     win.view.handle_click(*_widget_pos(win, 300, 100), 1)                            # edited since the run
-    assert "클릭 지점이 바뀌었습니다" in win.view.overlay()["note"]
+    assert "대상이 바뀌었습니다" in win.view.overlay()["note"]
     win.act_last.setChecked(False)
     assert win.view.overlay() is None

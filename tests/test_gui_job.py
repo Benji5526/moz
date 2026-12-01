@@ -78,7 +78,7 @@ def test_job_with_clicked_points_uses_real_sam2(win, tmp_path):
     assert win.dirty
     win.ask_save_changes = lambda: "save"
     st = settings_for(tmp_path, sam2_checkpoint=CKPT, use_nudenet=False, fail_closed=True, max_frames=80)
-    assert win.start_processing(st) is False and "먼저 클릭 지점을 저장하세요" in win.errors[-1]   # unsaved points are refused
+    assert win.start_processing(st) is False and "먼저 대상을 저장하세요" in win.errors[-1]   # unsaved points are refused
     assert win.save_points()
     assert win.start_processing(st)
     assert finish(win, 240)

@@ -202,13 +202,15 @@ class MainWindow(QMainWindow):
         act = self._act
         m = self.menuBar().addMenu("파일(&F)")
         self.act_open_video = act("영상 열기...", "Ctrl+O", self.open_video_dialog)
-        self.act_open_points = act("클릭 지점 열기...", "Ctrl+L", self.open_points_dialog)
+        self.act_open_points = act("저장해 둔 대상 불러오기...", "Ctrl+L", self.open_points_dialog)
+        self.act_open_points.setToolTip("이전에 저장한 대상(클릭한 위치와 직접 칠한 영역)을 다시 불러옵니다.")
+        self.act_open_video.setToolTip("모자이크할 영상을 엽니다. 원본 영상은 바뀌지 않습니다.")
         m.addAction(self.act_open_video)
         m.addAction(self.act_open_points)
-        self.act_open_review = act("검수 로그 열기...", "Ctrl+Shift+O", self.open_review_dialog)
+        self.act_open_review = act("검수 기록 열기...", "Ctrl+Shift+O", self.open_review_dialog)
         m.addAction(self.act_open_review)
-        m.addAction(act("클릭 지점 저장", "Ctrl+S", self.save_points))
-        m.addAction(act("클릭 지점 다른 이름으로 저장...", "Ctrl+Shift+S", self.save_points_as))
+        m.addAction(act("대상 저장", "Ctrl+S", self.save_points))
+        m.addAction(act("대상을 다른 이름으로 저장...", "Ctrl+Shift+S", self.save_points_as))
         m.addSeparator()
         m.addAction(act("종료", "Ctrl+Q", self.close))
         pm = self.menuBar().addMenu("처리(&P)")
@@ -217,8 +219,10 @@ class MainWindow(QMainWindow):
         self.act_cancel.setEnabled(False)
         pm.addAction(self.act_start)
         pm.addAction(self.act_cancel)
-        self.act_reprocess = act("수정한 클릭 지점으로 다시 처리...", "Ctrl+Shift+R", self.reprocess)
-        self.act_cleanup = act("중간 조각 삭제...", None, self.delete_intermediate)
+        self.act_reprocess = act("고친 내용으로 다시 처리...", "Ctrl+Shift+R", self.reprocess)
+        self.act_reprocess.setToolTip("대상이나 설정을 고친 뒤 다시 처리합니다. 바뀐 부분만 다시 하므로 처음보다 빠릅니다.")
+        self.act_cleanup = act("중간 파일 삭제...", None, self.delete_intermediate)
+        self.act_cleanup.setToolTip("다시 처리할 때 쓰려고 보관해 둔 중간 파일을 지워 디스크를 비웁니다. 결과 영상은 남습니다.")
         self.act_resume_job = act("중단된 작업 이어하기...", None, self.reprocess)
         self.act_resume_job.setEnabled(False)
         self.act_history = act("작업 기록...", None, self.show_job_history)
@@ -227,35 +231,38 @@ class MainWindow(QMainWindow):
         pm.addAction(self.act_history)
         pm.addAction(self.act_cleanup)
         vm = self.menuBar().addMenu("보기(&V)")
-        self.act_live = QAction("클릭하면서 마스크 미리보기 (SAM 2)", self)
+        self.act_live = QAction("클릭한 곳이 어디까지 가려지는지 바로 보기", self)
         self.act_live.setCheckable(True)
         self.act_live.setShortcut(QKeySequence("P"))
-        self.act_live.setToolTip("처리하기 전에, 현재 프레임의 클릭으로 SAM 2가 무엇을 잡는지 보여 줍니다.")
+        self.act_live.setToolTip("켜 두고 영상에서 대상을 클릭하면, 처리하기 전에 그 클릭으로 가려질 범위가 색으로 표시됩니다. "
+                                 "원하는 범위가 아니면 클릭을 더하거나(왼쪽 클릭) 빼서(오른쪽 클릭) 맞춥니다.")
         self.act_live.toggled.connect(self.toggle_live_preview)
-        self.act_last = QAction("지난 실행의 마스크 보기", self)
+        self.act_last = QAction("지난번 처리에서 가린 곳 보기", self)
         self.act_last.setCheckable(True)
         self.act_last.setShortcut(QKeySequence("K"))
-        self.act_last.setToolTip("지난 실행이 프레임마다 남긴 추적 마스크, 탐지 상자, 안전 모드 영역을 보여 줍니다.")
+        self.act_last.setToolTip("지난번에 처리했을 때 프레임마다 실제로 가린 범위를 영상 위에 겹쳐 보여 줍니다(추적한 영역은 색, "
+                                 "자동 탐지는 하늘색 상자, 안전 모드로 넓게 가린 곳은 빨간 상자). 어디가 잘못됐는지 찾을 때 씁니다.")
         self.act_last.toggled.connect(self.toggle_last_masks)
         vm.addAction(self.act_live)
         vm.addAction(self.act_last)
-        self.act_brush = QAction("브러시로 마스크 수정", self)
+        self.act_brush = QAction("가릴 범위를 직접 칠해서 고치기", self)
         self.act_brush.setCheckable(True)
         self.act_brush.setShortcut(QKeySequence("G"))
-        self.act_brush.setToolTip("선택한 대상의 마스크를 이 프레임에서 직접 칠해 고칩니다. 왼쪽 드래그 = 칠하기, 오른쪽 드래그 = 지우기.")
+        self.act_brush.setToolTip("선택한 대상의 가릴 영역을 이 프레임에서 직접 칠해 고칩니다. 왼쪽 드래그 = 칠하기, 오른쪽 드래그 = 지우기.")
         self.act_brush.toggled.connect(self.toggle_brush)
         self.act_undo_stroke = self._act("마지막 붓질 되돌리기", "Ctrl+Z", self.undo_stroke)
-        self.act_clear_mask = self._act("이 프레임에서 그린 마스크 지우기", None, self.clear_drawn_mask)
-        self.act_compare = self._act("수정 전후 비교 (이 프레임부터 시험 추적)", "C", self.start_compare)
-        self.act_compare.setToolTip("선택한 대상을 이 프레임부터 짧게 추적해 보고, 수정 전과 나란히 비교합니다. 영상은 바뀌지 않습니다.")
-        self.act_exclude = QAction("잘못 잡힌 탐지 상자를 '대상 아님'으로 표시", self)
+        self.act_clear_mask = self._act("이 프레임에서 직접 칠한 영역 지우기", None, self.clear_drawn_mask)
+        self.act_compare = self._act("고치기 전과 후 비교 (이 프레임부터 짧게 따라가 보기)", "C", self.start_compare)
+        self.act_compare.setToolTip("방금 고친 것이 뒤따르는 프레임에서 어떤 차이를 만드는지, 고치기 전 결과와 나란히 보여 줍니다. "
+                                    "확인용이라 영상은 바뀌지 않습니다.")
+        self.act_exclude = QAction("잘못 가려진 곳 빼기 (자동 탐지가 잘못 잡은 것)", self)
         self.act_exclude.setCheckable(True)
         self.act_exclude.setShortcut("N")
-        self.act_exclude.setToolTip("지난 실행에서 자동 탐지가 잘못 잡은 상자(예: 손)를 왼쪽 클릭하면, 그 상자가 이어지는 구간 전체를 "
+        self.act_exclude.setToolTip("지난번 처리에서 자동 탐지가 잘못 잡은 상자(예: 손)를 왼쪽 클릭하면, 그 상자가 이어지는 구간 전체를 "
                                     "모자이크에서 뺍니다. 오른쪽 클릭은 표시를 취소합니다. 다시 처리하면 반영됩니다 (탐지는 다시 하지 않습니다).")
         self.act_exclude.toggled.connect(self.toggle_exclude)
         vm.addAction(self.act_exclude)
-        self.act_clear_excl = self._act("이 영상의 '대상 아님' 표시 모두 지우기", None, self.clear_exclusions)
+        self.act_clear_excl = self._act("이 영상에서 뺀 곳을 모두 되살리기", None, self.clear_exclusions)
         vm.addAction(self.act_clear_excl)
         e = self.menuBar().addMenu("편집(&E)")
         e.addAction(act("이 프레임의 마지막 점 되돌리기", "U", self.undo_point))
@@ -285,7 +292,8 @@ class MainWindow(QMainWindow):
         tb.setFloatable(False)
         tb.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
         self.toolbar = tb
-        self.act_save = self._act("클릭 지점 저장", None, self.save_points)
+        self.act_save = self._act("대상 저장", None, self.save_points)
+        self.act_save.setToolTip("지금까지 클릭하고 칠한 대상을 파일로 저장합니다(Ctrl+S). 처리하려면 먼저 저장해야 합니다.")
         for a in (self.act_open_video, self.act_open_points, self.act_save):
             tb.addAction(a)
         tb.addSeparator()
@@ -294,8 +302,9 @@ class MainWindow(QMainWindow):
         tb.addAction(self.act_brush)
         tb.addAction(self.act_compare)
         tb.addAction(self.act_exclude)
-        for a, short in ((self.act_live, "마스크 미리보기"), (self.act_last, "지난 실행 마스크"), (self.act_brush, "브러시"),
-                         (self.act_compare, "수정 전후 비교"), (self.act_exclude, "대상 아님 표시")):
+        for a, short in ((self.act_open_points, "대상 불러오기"), (self.act_live, "가려질 곳 바로 보기"),
+                         (self.act_last, "지난번 가린 곳 보기"), (self.act_brush, "직접 칠해서 고치기"),
+                         (self.act_compare, "고치기 전후 비교"), (self.act_exclude, "잘못 가려진 곳 빼기")):
             a.setIconText(short)                         # shorter labels on the toolbar; the menus keep the full text
         spacer = QWidget()
         spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
@@ -385,7 +394,7 @@ class MainWindow(QMainWindow):
         note.setWordWrap(True)
         pv.addWidget(note)
         # brush: paint the mask of the selected object on the current frame
-        self.brush_box = QGroupBox("브러시 (선택한 대상, 현재 프레임)")
+        self.brush_box = QGroupBox("직접 칠해서 고치기 (선택한 대상, 현재 프레임)")
         bform = QFormLayout(self.brush_box)
         self.brush_size = QSpinBox()
         self.brush_size.setRange(2, 300)
@@ -395,29 +404,29 @@ class MainWindow(QMainWindow):
         bform.addRow("붓 크기 (px)", self.brush_size)
         self.brush_undo_btn = QPushButton("마지막 붓질 되돌리기 (Ctrl+Z)")
         self.brush_undo_btn.clicked.connect(self.undo_stroke)
-        self.brush_clear_btn = QPushButton("이 프레임에서 그린 마스크 지우기")
+        self.brush_clear_btn = QPushButton("이 프레임에서 직접 칠한 영역 지우기")
         self.brush_clear_btn.clicked.connect(self.clear_drawn_mask)
         bform.addRow(self.brush_undo_btn)
         bform.addRow(self.brush_clear_btn)
-        bnote = QLabel("도구 막대의 '브러시로 마스크 수정'(G)을 켜고 왼쪽 드래그로 칠하고 오른쪽 드래그로 지웁니다. "
-                       "그린 프레임에서는 클릭 대신 그린 마스크에서 추적을 시작합니다.")
+        bnote = QLabel("도구 막대의 '직접 칠해서 고치기'(G)를 켜고 왼쪽 드래그로 칠하고 오른쪽 드래그로 지웁니다. "
+                       "칠한 프레임에서는 클릭 대신 직접 칠한 영역에서 추적을 시작합니다.")
         bnote.setObjectName("hint")
         bnote.setWordWrap(True)
         bform.addRow(bnote)
         pv.addWidget(self.brush_box)
         # before/after comparison of a correction
-        self.compare_box = QGroupBox("수정 전후 비교")
+        self.compare_box = QGroupBox("고치기 전후 비교")
         cform = QFormLayout(self.compare_box)
         self.compare_frames = QSpinBox()
         self.compare_frames.setRange(5, 300)
         self.compare_frames.setValue(60)
-        self.compare_frames.setToolTip("현재 프레임부터 몇 프레임을 시험 추적해서 비교할지 정합니다.")
+        self.compare_frames.setToolTip("현재 프레임부터 몇 프레임을 짧게 따라가 보고 비교할지 정합니다.")
         cform.addRow("비교할 프레임 수", self.compare_frames)
         self.compare_btn = QPushButton("이 프레임부터 비교 시작 (C)")
         self.compare_btn.clicked.connect(self.start_compare)
         cform.addRow(self.compare_btn)
         self.compare_mode = QComboBox()
-        for text, val in (("차이 (초록 = 늘어남, 빨강 = 줄어듦)", "diff"), ("수정 전", "before"), ("수정 후", "after")):
+        for text, val in (("차이 (초록 = 늘어남, 빨강 = 줄어듦)", "diff"), ("고치기 전", "before"), ("고친 후", "after")):
             self.compare_mode.addItem(text, val)
         self.compare_mode.currentIndexChanged.connect(lambda *_: self._update_overlay())
         cform.addRow("보기", self.compare_mode)
@@ -426,9 +435,9 @@ class MainWindow(QMainWindow):
         self.compare_info.setWordWrap(True)
         self.compare_jump = QPushButton("가장 많이 달라진 프레임으로 이동")
         self.compare_jump.clicked.connect(self.goto_biggest_change)
-        self.compare_keep = QPushButton("수정 유지")
+        self.compare_keep = QPushButton("고친 것 유지")
         self.compare_keep.clicked.connect(self.keep_correction)
-        self.compare_revert = QPushButton("수정 취소 (되돌리기)")
+        self.compare_revert = QPushButton("고친 것 취소 (되돌리기)")
         self.compare_revert.clicked.connect(self.revert_correction)
         cform.addRow(self.compare_jump)
         crow = QHBoxLayout()
@@ -482,7 +491,7 @@ class MainWindow(QMainWindow):
         if self.info is None:
             self.show_error("먼저 영상을 여세요.")
             return
-        path, _ = QFileDialog.getOpenFileName(self, "검수 로그 열기", os.path.join(PROJECT_ROOT, "logs"), "검수 로그 (*.json)")
+        path, _ = QFileDialog.getOpenFileName(self, "검수 기록 열기", os.path.join(PROJECT_ROOT, "logs"), "검수 기록 (*.json)")
         if path:
             self.load_review(path)
 
@@ -499,7 +508,7 @@ class MainWindow(QMainWindow):
         self.review_panel.set_data(data, self._stale_reasons())
         self._update_flag_ticks()
         self.review_dock.raise_()
-        msg = f"검수 로그를 불러왔습니다: 검수 항목 {len(data.filtered('warn'))}건 (경고 이상), 미확인 {data.unreviewed_count()}건"
+        msg = f"검수 기록을 불러왔습니다: 검수 항목 {len(data.filtered('warn'))}건 (경고 이상), 미확인 {data.unreviewed_count()}건"
         if data.dropped_marks:
             msg += f"; 해당 조각이 다시 처리되어 '확인' 표시 {data.dropped_marks}건이 초기화되었습니다"
         self.statusBar().showMessage(msg)
@@ -511,7 +520,7 @@ class MainWindow(QMainWindow):
         pp = self.points_path if self.points_path and os.path.isfile(self.points_path) else None
         reasons = self.review.staleness(pp, bool(self.store.points or self.store.masks))
         if self.dirty:
-            reasons.append("저장하지 않은 클릭 지점 수정이 있습니다")
+            reasons.append("저장하지 않은 대상 변경이 있습니다")
         return reasons
 
     def _refresh_stale_banner(self):
@@ -540,7 +549,7 @@ class MainWindow(QMainWindow):
 
     def _step_flag(self, forward: bool):
         if self.review is None or self.info is None:
-            self.statusBar().showMessage("불러온 검수 로그가 없습니다 (파일 > 검수 로그 열기).")
+            self.statusBar().showMessage("불러온 검수 기록가 없습니다 (파일 > 검수 기록 열기).")
             return
         nav = self.review.navigator(self.review_panel.sev.currentData() or "warn")
         tgt = nav.next_after(self.frame_idx) if forward else nav.prev_before(self.frame_idx)
@@ -605,7 +614,7 @@ class MainWindow(QMainWindow):
                     f"{total - plan['frames_reused']}프레임은 다시 처리합니다 (조각 {plan['reusable_chunks'] + 1}-{n}).\n시작할까요?"
                     if plan["reusable_chunks"] < n else "바뀐 것이 없습니다. 최종 영상만 다시 만듭니다.\n시작할까요?")
         else:
-            why = ("보관된 중간 조각이 없습니다" if not plan["job_found"] else
+            why = ("보관된 중간 파일이 없습니다" if not plan["job_found"] else
                    "설정이나 영상이 이전 실행과 달라 이전 결과를 쓸 수 없습니다" if not plan["can_resume"] else "재사용할 수 있는 조각이 없습니다")
             text = f"{why}.\n\n전체 {total}프레임을 처리합니다. 시작할까요?"
         if self.ask_confirm(text):
@@ -653,17 +662,17 @@ class MainWindow(QMainWindow):
         work = self.last_settings.work_dir if self.last_settings else ""
         jd = job_dir_for_video(work, self.info.path, self.info.fingerprint)
         if not os.path.isdir(jd):
-            self.statusBar().showMessage("이 영상의 중간 조각이 없습니다.")
+            self.statusBar().showMessage("이 영상의 중간 파일이 없습니다.")
             return
         size = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(jd) for f in fs) / 2 ** 20
-        if self.ask_confirm(f"중간 조각 {size:.0f} MB를 삭제할까요?\n결과 영상과 로그는 남지만, 다시 처리할 때는 처음부터 시작합니다."):
+        if self.ask_confirm(f"중간 파일 {size:.0f} MB를 삭제할까요?\n결과 영상과 로그는 남지만, 다시 처리할 때는 처음부터 시작합니다."):
             import shutil
             self._release_job_folder()                     # an open cache file would keep the folder alive on Windows
             shutil.rmtree(jd, ignore_errors=True)
             if os.path.isdir(jd):
-                self.statusBar().showMessage("중간 조각을 모두 지우지 못했습니다. 다른 프로그램이 파일을 쓰고 있는지 확인하세요.")
+                self.statusBar().showMessage("중간 파일을 모두 지우지 못했습니다. 다른 프로그램이 파일을 쓰고 있는지 확인하세요.")
             else:
-                self.statusBar().showMessage(f"중간 조각 {size:.0f} MB를 삭제했습니다.")
+                self.statusBar().showMessage(f"중간 파일 {size:.0f} MB를 삭제했습니다.")
 
     # ------------------------------------------------------------------ processing jobs
     def open_path(self, path: Optional[str]):
@@ -723,7 +732,7 @@ class MainWindow(QMainWindow):
         if self.info is None or self.job_running:
             return False
         if self.dirty:
-            self.show_error("먼저 클릭 지점을 저장하세요 (Ctrl+S). 처리는 저장된 파일을 읽습니다.")
+            self.show_error("먼저 대상을 저장하세요 (Ctrl+S). 처리는 저장된 파일을 읽습니다.")
             return False
         points = self._points_for_job()
         probs = validate_settings(settings, self.info.path, points is not None)
@@ -867,7 +876,7 @@ class MainWindow(QMainWindow):
             if self.info is None:
                 problem = "먼저 영상을 여세요."
             elif self.job_running:
-                problem = "작업이 실행 중입니다. 작업이 끝나면 마스크 미리보기를 다시 쓸 수 있습니다."
+                problem = "작업이 실행 중입니다. 작업이 끝나면 가려질 곳 미리 보기를 다시 쓸 수 있습니다."
             elif self.preview_command is None and not os.path.isfile(ckpt):
                 problem = "SAM 2 모델 파일을 찾을 수 없습니다. models/ 폴더에 받거나(models/README.md 참고) 처리 > 처리 시작에서 선택하세요."
             if problem:
@@ -890,7 +899,7 @@ class MainWindow(QMainWindow):
                 self._job_masks = jm
             except (OSError, ValueError, KeyError):
                 self._set_checked(self.act_last, False)
-                self.statusBar().showMessage("이 영상으로 보관된 마스크가 없습니다. 먼저 \"중간 조각 보관\"을 켜고 처리하세요.")
+                self.statusBar().showMessage("이 영상으로 보관된 가릴 영역이 없습니다. 먼저 \"중간 파일 보관\"을 켜고 처리하세요.")
         self._update_overlay()
 
     # ------------------------------------------------------------------ detections marked "not a target"
@@ -904,14 +913,14 @@ class MainWindow(QMainWindow):
         except FileNotFoundError:
             pass
         except (OSError, ValueError, KeyError) as e:
-            self.statusBar().showMessage(f"'대상 아님' 표시 파일을 읽지 못해 무시합니다: {e}")
+            self.statusBar().showMessage(f"'빼기' 표시 파일을 읽지 못해 무시합니다: {e}")
 
     def _save_exclusions(self) -> bool:
         try:
             save_exclusions(self._exclusions_file(), self.info.fingerprint, self.exclusions)
             return True
         except OSError as e:
-            self.show_error(f"'대상 아님' 표시를 저장하지 못했습니다:\n{e}")
+            self.show_error(f"'빼기' 표시를 저장하지 못했습니다:\n{e}")
             return False
 
     def _det_boxes_full(self, f: int):
@@ -928,11 +937,11 @@ class MainWindow(QMainWindow):
                 self.act_last.setChecked(True)             # the boxes to click are the last run's detections
             if self._job_masks is None:
                 self._set_checked(self.act_exclude, False)
-                self.statusBar().showMessage("'대상 아님' 표시는 지난 실행의 탐지 결과가 있어야 합니다. 먼저 \"중간 조각 파일 보관\"을 켜고 처리하세요.")
+                self.statusBar().showMessage("'빼기' 표시는 지난번 처리의 탐지 결과가 있어야 합니다. 먼저 \"중간 파일 파일 보관\"을 켜고 처리하세요.")
                 return
             if self.act_brush.isChecked():
                 self.act_brush.setChecked(False)
-            self.statusBar().showMessage("대상 아님 표시: 잘못 잡힌 탐지 상자를 왼쪽 클릭하면 그 상자가 이어지는 구간이 모자이크에서 빠집니다. 오른쪽 클릭 = 취소.")
+            self.statusBar().showMessage("잘못 가려진 곳 빼기: 잘못 잡힌 탐지 상자를 왼쪽 클릭하면 그 상자가 이어지는 구간이 모자이크에서 빠집니다. 오른쪽 클릭 = 취소.")
         self._update_overlay()
 
     def _exclude_click(self, fx: float, fy: float, label: int):
@@ -941,30 +950,30 @@ class MainWindow(QMainWindow):
             keep = [e for e in self.exclusions
                     if not (e["frame_start"] <= f <= e["frame_end"] and e["box"][0] <= fx <= e["box"][2] and e["box"][1] <= fy <= e["box"][3])]
             if len(keep) == len(self.exclusions):
-                self.statusBar().showMessage("여기에는 취소할 '대상 아님' 표시가 없습니다.")
+                self.statusBar().showMessage("여기에는 취소할 '빼기' 표시가 없습니다.")
                 return
             removed = len(self.exclusions) - len(keep)
             self.exclusions = keep
             if self._save_exclusions():
-                self.statusBar().showMessage(f"'대상 아님' 표시 {removed}건을 취소했습니다. 다시 처리하면 이 자리가 다시 가려집니다.")
+                self.statusBar().showMessage(f"'빼기' 표시 {removed}건을 취소했습니다. 다시 처리하면 이 자리가 다시 가려집니다.")
             self._update_overlay()
             return
         ex = exclusion_for(self._det_boxes_full, f, fx, fy, self.info.nb_frames)
         if ex is None:
-            self.statusBar().showMessage("클릭한 곳에 탐지 상자가 없습니다. 지난 실행에서 잡힌 상자(네모) 안쪽을 클릭하세요.")
+            self.statusBar().showMessage("클릭한 곳에 탐지 상자가 없습니다. 지난번 처리에서 잡힌 상자(네모) 안쪽을 클릭하세요.")
             return
         self.exclusions.append(ex)
         if self._save_exclusions():
             a, b = ex["frame_start"], ex["frame_end"]
             self.statusBar().showMessage(f"프레임 {a}-{b} ({self.info.timestamp_of(a):.1f}초-{self.info.timestamp_of(b):.1f}초)의 이 상자를 "
-                                         f"'대상 아님'으로 표시했습니다. 처리 > 다시 처리를 하면 모자이크에서 빠집니다 (탐지는 다시 하지 않습니다).")
+                                         f"가리지 않을 곳으로 표시했습니다. 처리 > 다시 처리를 하면 모자이크에서 빠집니다 (탐지는 다시 하지 않습니다).")
         self._update_overlay()
 
     def clear_exclusions(self):
         if self.info is None or not self.exclusions:
-            self.statusBar().showMessage("이 영상에는 '대상 아님' 표시가 없습니다.")
+            self.statusBar().showMessage("이 영상에는 '빼기' 표시가 없습니다.")
             return
-        if not self.ask_confirm(f"이 영상의 '대상 아님' 표시 {len(self.exclusions)}건을 모두 지울까요?\n다시 처리하면 그 자리들이 다시 가려집니다."):
+        if not self.ask_confirm(f"이 영상의 '빼기' 표시 {len(self.exclusions)}건을 모두 지울까요?\n다시 처리하면 그 자리들이 다시 가려집니다."):
             return
         self.exclusions = []
         self._save_exclusions()
@@ -997,7 +1006,7 @@ class MainWindow(QMainWindow):
             on = False
         if on:
             self._stop_play()
-            self.statusBar().showMessage("브러시: 왼쪽 드래그 = 칠하기, 오른쪽 드래그 = 지우기. 미리보기나 지난 실행의 마스크가 있으면 거기서 시작합니다.")
+            self.statusBar().showMessage("브러시: 왼쪽 드래그 = 칠하기, 오른쪽 드래그 = 지우기. 미리보기나 지난번 처리의 가릴 영역이 있으면 거기서 시작합니다.")
         self._apply_brush_mode()
         self._update_overlay()
 
@@ -1067,7 +1076,7 @@ class MainWindow(QMainWindow):
         self._brush_undo.append((key[0], key[1], self.store.get_mask(*key).copy()))
         self.store.set_mask(key[0], key[1], None)
         self._points_changed()
-        self.statusBar().showMessage(f"대상 {key[0]}, 프레임 {key[1]}의 그린 마스크를 지웠습니다. 이 프레임은 다시 클릭으로 추적합니다.")
+        self.statusBar().showMessage(f"대상 {key[0]}, 프레임 {key[1]}의 직접 칠한 영역을 지웠습니다. 이 프레임은 다시 클릭으로 추적합니다.")
 
     def _write_corrections(self):
         """After a successful save: one record per mask that was painted since the last save (what it was before, what it is now)."""
@@ -1120,7 +1129,7 @@ class MainWindow(QMainWindow):
         n = min(int(self.compare_frames.value()), self.info.nb_frames - start)
         after_prompts = self._compare_prompts(oid, start, n, corrected=True)
         if 0 not in after_prompts:
-            self.show_error("이 프레임에는 이 대상의 클릭이나 그린 마스크가 없습니다.\n고친 프레임(또는 클릭한 프레임)으로 이동한 뒤 비교를 시작하세요.")
+            self.show_error("이 프레임에는 이 대상의 클릭이나 직접 칠한 영역이 없습니다.\n고친 프레임(또는 클릭한 프레임)으로 이동한 뒤 비교를 시작하세요.")
             return False
         if not self.preview.is_on():
             self.act_live.setChecked(True)             # the trial tracking runs in the mask-preview process
@@ -1148,7 +1157,7 @@ class MainWindow(QMainWindow):
                 cmp["before_source"] = "trial"
         cmp["pending"][self.preview.request_track(oid, start, n, after_prompts)] = "after"
         self._compare = cmp
-        self.statusBar().showMessage(f"비교: 대상 {oid}를 프레임 {start}부터 {n}프레임 시험 추적하는 중 ...")
+        self.statusBar().showMessage(f"비교: 대상 {oid}를 프레임 {start}부터 {n}프레임 짧게 따라가 보는 중 ...")
         self._refresh_compare_panel()
         self._update_overlay()
         return True
@@ -1176,7 +1185,7 @@ class MainWindow(QMainWindow):
             stats.append({"after_px": a_px, "before_px": b_px, "iou": 1.0 if union == 0 else inter / union})
         cmp.update(ready=True, stats=stats, shape=shape, n=len(cmp["after"]))
         self.timeline_view.set_highlight((cmp["start"], cmp["start"] + cmp["n"]))
-        self.statusBar().showMessage("비교 준비 완료: 프레임을 넘기며 수정 전후를 확인한 뒤 '수정 유지' 또는 '수정 취소'를 고르세요.")
+        self.statusBar().showMessage("비교 준비 완료: 프레임을 넘기며 고치기 전후를 확인한 뒤 '고친 것 유지' 또는 '고친 것 취소'를 고르세요.")
         self._refresh_compare_panel()
         self._update_overlay()
 
@@ -1188,22 +1197,22 @@ class MainWindow(QMainWindow):
         if cmp is None:
             self.compare_info.setText("고친 프레임에서 비교를 시작하면, 그 뒤 프레임들이 어떻게 달라지는지 미리 볼 수 있습니다.")
         elif not ready:
-            self.compare_info.setText(f"대상 {cmp['oid']}, 프레임 {cmp['start']}부터 {cmp['n']}프레임 시험 추적 중 ...")
+            self.compare_info.setText(f"대상 {cmp['oid']}, 프레임 {cmp['start']}부터 {cmp['n']}프레임 짧게 따라가 보는 중 ...")
         else:
             st = cmp["stats"]
-            src = {"last_run": "지난 실행의 마스크", "trial": "고치기 전 상태로 시험 추적한 결과", "none": "없음 (비교 대상 없이 수정 후만 표시)"}[cmp["before_source"]]
+            src = {"last_run": "지난번 처리의 가릴 영역", "trial": "고치기 전 상태로 짧게 따라가 본 결과", "none": "없음 (비교 대상 없이 고친 후만 표시)"}[cmp["before_source"]]
             lost = sum(1 for x in st if x["after_px"] == 0)
-            text = (f"대상 {cmp['oid']}, 프레임 {cmp['start']}-{cmp['start'] + cmp['n'] - 1} ({cmp['n']}프레임).\n수정 전 기준: {src}.\n"
-                    f"평균 면적: 수정 후 {sum(x['after_px'] for x in st) // max(1, len(st))} px")
+            text = (f"대상 {cmp['oid']}, 프레임 {cmp['start']}-{cmp['start'] + cmp['n'] - 1} ({cmp['n']}프레임).\n고치기 전 기준: {src}.\n"
+                    f"평균 면적: 고친 후 {sum(x['after_px'] for x in st) // max(1, len(st))} px")
             if cmp["before"] is not None:
                 changed = sum(1 for x in st if x["iou"] < 0.9)
-                text += (f", 수정 전 {sum(x['before_px'] for x in st) // max(1, len(st))} px.\n"
+                text += (f", 고치기 전 {sum(x['before_px'] for x in st) // max(1, len(st))} px.\n"
                          f"달라진 프레임(겹침 90% 미만): {changed}개.")
             else:
                 text += "."
             if lost:
-                text += f"\n수정 후 마스크가 없는 프레임: {lost}개."
-            text += "\n시험 추적은 추정입니다. 실제 결과는 저장 후 다시 처리해야 확정됩니다."
+                text += f"\n고친 후 가릴 영역이 없는 프레임: {lost}개."
+            text += "\n짧게 따라가 본 결과는 추정입니다. 실제 결과는 저장 후 다시 처리해야 확정됩니다."
             self.compare_info.setText(text)
 
     def _end_compare(self):
@@ -1224,7 +1233,7 @@ class MainWindow(QMainWindow):
         if self._compare is not None:
             self._end_compare()
             self._update_overlay()
-            self.statusBar().showMessage("수정을 유지합니다. 클릭 지점을 저장하고 다시 처리하면 영상에 반영됩니다.")
+            self.statusBar().showMessage("고친 것을 유지합니다. 대상을 저장하고 다시 처리하면 영상에 반영됩니다.")
 
     def revert_correction(self):
         cmp = self._compare
@@ -1233,14 +1242,14 @@ class MainWindow(QMainWindow):
         key = (cmp["oid"], cmp["start"])
         base = self._brush_base.get(key)
         if self.store.get_mask(*key) is None:
-            self.statusBar().showMessage("이 프레임에는 되돌릴 그린 마스크가 없습니다 (클릭만 있는 프레임).")
-        elif base is None and not self.ask_confirm("이 프레임의 그린 마스크는 이전에 저장된 것입니다. 지울까요?"):
+            self.statusBar().showMessage("이 프레임에는 되돌릴 직접 칠한 영역이 없습니다 (클릭만 있는 프레임).")
+        elif base is None and not self.ask_confirm("이 프레임의 직접 칠한 영역은 이전에 저장된 것입니다. 지울까요?"):
             return
         else:
             self._brush_undo.append((key[0], key[1], self.store.get_mask(*key).copy()))
             self.store.set_mask(key[0], key[1], base[0] if base is not None and base[1] == "drawn" else None)
             self._brush_base.pop(key, None)             # back to where it started: no correction record for it
-            self.statusBar().showMessage(f"대상 {key[0]}, 프레임 {key[1]}의 수정을 취소했습니다.")
+            self.statusBar().showMessage(f"대상 {key[0]}, 프레임 {key[1]}의 고친 것을 취소했습니다.")
         self._end_compare()
         self._points_changed()
 
@@ -1253,7 +1262,7 @@ class MainWindow(QMainWindow):
         if not (0 <= i < cmp["n"]):
             return None
         if not cmp["ready"]:
-            return {"note": "비교: 시험 추적 중 ..."}
+            return {"note": "비교: 짧게 따라가 보는 중 ..."}
         a = cmp["after"][i]
         b = cmp["before"][i] if cmp["before"] is not None and i < len(cmp["before"]) else None
         shape = cmp["shape"] or (self.info.height, self.info.width)
@@ -1266,13 +1275,13 @@ class MainWindow(QMainWindow):
         st = cmp["stats"][i]
         head = f"[비교 {i + 1}/{cmp['n']}] "
         if mode == "before":
-            imgs, note = [mask_image(b, col, 130)], head + f"수정 전: {st['before_px']} px"
+            imgs, note = [mask_image(b, col, 130)], head + f"고치기 전: {st['before_px']} px"
         elif mode == "after":
             imgs = [mask_image(a, col, 130)]
-            note = head + f"수정 후: {st['after_px']} px" + ("" if has_before else "  (비교할 수정 전 마스크가 없습니다)")
+            note = head + f"고친 후: {st['after_px']} px" + ("" if has_before else "  (비교할 고치기 전 가릴 영역이 없습니다)")
         else:
             imgs = [mask_image(a & b, col, 90), mask_image(a & ~b, QColor("#35d07f"), 190), mask_image(b & ~a, QColor("#ff5050"), 190)]
-            note = head + f"초록 = 수정으로 늘어난 부분, 빨강 = 줄어든 부분.  수정 전 {st['before_px']} px → 수정 후 {st['after_px']} px"
+            note = head + f"초록 = 고쳐서 늘어난 부분, 빨강 = 줄어든 부분.  고치기 전 {st['before_px']} px → 고친 후 {st['after_px']} px"
         return {"size": (shape[1], shape[0]), "masks": imgs, "note": note, "boxes": [], "regions": [], "full": False}
 
     def _update_overlay(self):
@@ -1297,7 +1306,7 @@ class MainWindow(QMainWindow):
         drawn = {oid: frames[f] for oid, frames in self.store.masks.items() if f in frames}
         if drawn:
             shape = next(iter(drawn.values())).shape
-            ov = self._make_overlay(shape, drawn, note="그린 마스크: 이 프레임에서는 클릭 대신 이 마스크에서 추적을 시작합니다.")
+            ov = self._make_overlay(shape, drawn, note="직접 칠한 영역: 이 프레임에서는 클릭 대신 이 가릴 영역에서 추적을 시작합니다.")
             self.view.set_overlay(ov)
             return
         pts = [p for p in self.store.points if p["frame_idx"] == f]
@@ -1305,13 +1314,13 @@ class MainWindow(QMainWindow):
             sig = tuple(sorted((p["obj_id"], round(p["x"], 2), round(p["y"], 2), p["label"]) for p in pts))
             hit = self._live_masks.get(f)
             if hit is not None and hit[0] == sig:
-                note = "이 프레임의 클릭 미리보기 (여백 적용 전 마스크)."
+                note = "이 프레임의 클릭 미리보기 (여백 적용 전 가릴 영역)."
                 if hit[2]:
                     note += "  표시 안 됨: " + "; ".join(f"대상 {o} - {r}" for o, r in sorted(hit[2].items()))
                 shape = next(iter(hit[1].values())).shape if hit[1] else (self.info.height, self.info.width)
                 self.view.set_overlay(self._make_overlay(shape, hit[1], note=note))
                 return
-            self.view.set_overlay({"note": "마스크 계산 중 ..." if self.preview.is_ready() else "마스크 미리보기용 모델을 불러오는 중 ..."})
+            self.view.set_overlay({"note": "가릴 영역 계산 중 ..." if self.preview.is_ready() else "가려질 곳 미리 보기용 모델을 불러오는 중 ..."})
             if self._preview_asked != (f, sig):
                 objects: dict = {}
                 for p in pts:
@@ -1325,14 +1334,14 @@ class MainWindow(QMainWindow):
         if self._job_masks is not None:
             fr = self._job_masks.frame(f)
             stale = self.dirty or (self._job_masks.points_sha is not None and self._job_masks.points_sha != self._points_sha())
-            tail = "  그 실행 이후 클릭 지점이 바뀌었습니다." if stale else ""
+            tail = "  그 실행 이후 대상이 바뀌었습니다." if stale else ""
             if fr is None:
-                self.view.set_overlay({"note": "지난 실행에 이 프레임의 마스크가 없습니다." + tail})
+                self.view.set_overlay({"note": "지난번 처리에 이 프레임의 가릴 영역이 없습니다." + tail})
             else:
-                note = f"지난 실행 ({self._job_masks.created}): 여백 적용 전 마스크, 탐지 상자(하늘색, 회색 X = 제외됨), 안전 모드 영역(빨강)." + tail
+                note = f"지난번 처리 ({self._job_masks.created}): 여백 적용 전 가릴 영역, 탐지 상자(하늘색, 회색 X = 제외됨), 안전 모드 영역(빨강)." + tail
                 if self.act_exclude.isChecked() or self.exclusions:
                     k = sum(1 for b in self._det_boxes_full(f) or [] if is_excluded(self.exclusions, f, b[:4], b[4]))
-                    note = (("[대상 아님 표시] 잘못 잡힌 상자를 왼쪽 클릭 = 제외, 오른쪽 클릭 = 제외 취소.  " if self.act_exclude.isChecked() else "")
+                    note = (("[잘못 가려진 곳 빼기] 잘못 잡힌 상자를 왼쪽 클릭 = 제외, 오른쪽 클릭 = 제외 취소.  " if self.act_exclude.isChecked() else "")
                             + f"이 프레임에서 제외된 상자 {k}개 (이 영상 전체 제외 표시 {len(self.exclusions)}건).  ") + note
                 kx, ky = self.info.width / fr["shape"][1], self.info.height / fr["shape"][0]
                 boxes = [(b[0], b[1], b[2], b[3], class_text(b[4]), b[5],
@@ -1340,7 +1349,7 @@ class MainWindow(QMainWindow):
                 self.view.set_overlay(self._make_overlay(fr["shape"], fr["masks"], boxes, fr["fc_regions"], fr["fc_full"], note))
             return
         if self.preview.is_on():
-            self.view.set_overlay({"note": "마스크 미리보기 켜짐: 이 프레임에서 대상을 클릭하면 SAM 2가 잡는 영역이 보입니다."})
+            self.view.set_overlay({"note": "가려질 곳 미리 보기 켜짐: 이 프레임에서 대상을 클릭하면 SAM 2가 잡는 영역이 보입니다."})
             return
         self.view.set_overlay(None)
 
@@ -1357,24 +1366,24 @@ class MainWindow(QMainWindow):
     def _on_preview_failed(self, rid: int, reason: str):
         if self._compare is not None and rid in self._compare["pending"]:
             self._end_compare()
-            self.statusBar().showMessage("비교용 시험 추적에 실패했습니다: " + reason)
-            self.show_error("비교용 시험 추적에 실패했습니다:\n" + reason)
+            self.statusBar().showMessage("비교하려고 짧게 따라가 보는 데 실패했습니다: " + reason)
+            self.show_error("비교하려고 짧게 따라가 보는 데 실패했습니다:\n" + reason)
             self._update_overlay()
             return
         self._preview_reqs.pop(rid, None)
         self._preview_asked = None
-        self.statusBar().showMessage("이 프레임의 마스크 미리보기에 실패했습니다: " + reason)
-        self.view.set_overlay({"note": "마스크 미리보기 실패: " + reason})
+        self.statusBar().showMessage("이 프레임의 가려질 곳 미리 보기에 실패했습니다: " + reason)
+        self.view.set_overlay({"note": "가려질 곳 미리 보기 실패: " + reason})
 
     def _on_preview_state(self, state: str, detail: str):
         if state == "failed":
             self._set_checked(self.act_live, False)
             self.preview.stop()
-            self.show_error("마스크 미리보기를 시작하지 못했습니다:\n" + detail)
+            self.show_error("가려질 곳 미리 보기를 시작하지 못했습니다:\n" + detail)
         elif state == "loading":
-            self.statusBar().showMessage("마스크 미리보기: 모델을 불러오는 중 (몇 초 걸립니다) ...")
+            self.statusBar().showMessage("가려질 곳 미리 보기: 모델을 불러오는 중 (몇 초 걸립니다) ...")
         elif state == "ready":
-            self.statusBar().showMessage("마스크 미리보기 준비 완료: 대상을 클릭하면 이 프레임에서 SAM 2가 잡는 영역이 보입니다.")
+            self.statusBar().showMessage("가려질 곳 미리 보기 준비 완료: 대상을 클릭하면 이 프레임에서 SAM 2가 잡는 영역이 보입니다.")
         if state != "off":
             self._update_overlay()
 
@@ -1386,7 +1395,7 @@ class MainWindow(QMainWindow):
     def ask_save_changes(self) -> str:
         """'save' | 'discard' | 'cancel'"""
         B = QMessageBox.StandardButton
-        r = QMessageBox.question(self, "저장하지 않은 클릭 지점", "클릭 지점에 저장하지 않은 변경이 있습니다.", B.Save | B.Discard | B.Cancel)
+        r = QMessageBox.question(self, "저장하지 않은 대상", "대상에 저장하지 않은 변경이 있습니다.", B.Save | B.Discard | B.Cancel)
         return {B.Save: "save", B.Discard: "discard"}.get(r, "cancel")
 
     def ask_confirm(self, text: str) -> bool:
@@ -1578,7 +1587,7 @@ class MainWindow(QMainWindow):
         if self.info is None:
             return
         if self.job_running:
-            self.statusBar().showMessage("작업이 실행 중입니다. 끝나거나 취소될 때까지 클릭 지점을 바꿀 수 없습니다.")
+            self.statusBar().showMessage("작업이 실행 중입니다. 끝나거나 취소될 때까지 대상을 바꿀 수 없습니다.")
             return
         self._stop_play()
         if self.act_exclude.isChecked():
@@ -1667,7 +1676,7 @@ class MainWindow(QMainWindow):
             first = min([p["frame_idx"] for p in pts] + drawn_frames, default=None)
             text = f"대상 {oid}: 대상 클릭 {sum(1 for p in pts if p['label'] == 1)}, 제외 클릭 {sum(1 for p in pts if p['label'] == 0)}"
             if drawn_frames:
-                text += f", 그린 마스크 {len(drawn_frames)}"
+                text += f", 직접 칠한 영역 {len(drawn_frames)}"
             text += f"  (프레임 {first}부터)" if first is not None else "  (아직 점 없음)"
             st = self.store.styles.get(oid)
             if st:
@@ -1699,13 +1708,13 @@ class MainWindow(QMainWindow):
     def save_points_as(self) -> bool:
         if self.info is None:
             return False
-        path, _ = QFileDialog.getSaveFileName(self, "클릭 지점 저장", self.points_path or "", "클릭 지점 (*.json)")
+        path, _ = QFileDialog.getSaveFileName(self, "대상 저장", self.points_path or "", "대상 파일 (*.json)")
         return self._write_points(path) if path else False
 
     def _write_points(self, path: str) -> bool:
         probs = self.store.valid()
         if probs:
-            self.show_error("클릭 지점을 저장하지 않았습니다:\n" + "\n".join(probs) + "\n각 항목에 긍정(왼쪽 클릭) 점을 하나 이상 추가하세요.")
+            self.show_error("대상을 저장하지 않았습니다:\n" + "\n".join(probs) + "\n각 항목에 대상을 가리키는(왼쪽 클릭) 점을 하나 이상 추가하세요.")
             return False
         try:
             save_points(path, self.info, self.store.points, styles=self.store.styles, masks=self.store.masks)
@@ -1724,7 +1733,7 @@ class MainWindow(QMainWindow):
         if self.info is None:
             self.show_error("먼저 영상을 여세요.")
             return
-        path, _ = QFileDialog.getOpenFileName(self, "클릭 지점 열기", os.path.dirname(self.info.path), "클릭 지점 (*.json)")
+        path, _ = QFileDialog.getOpenFileName(self, "저장해 둔 대상 불러오기", os.path.dirname(self.info.path), "대상 파일 (*.json)")
         if path:
             self.statusBar().showMessage(self._try_load_points(path, quiet=False).strip(" -"))
 
@@ -1735,8 +1744,8 @@ class MainWindow(QMainWindow):
             drawn = load_mask_prompts(path, self.info)
         except (PointsError, OSError, ValueError, KeyError) as e:
             if not quiet:
-                self.show_error(f"이 클릭 지점 파일을 쓸 수 없습니다:\n{e}")
-            return f" - 클릭 지점 파일 무시됨: {e}"
+                self.show_error(f"이 대상 파일을 쓸 수 없습니다:\n{e}")
+            return f" - 대상 파일 무시됨: {e}"
         if self.dirty and not self._maybe_save_before_leaving():
             return ""
         store = PointStore()

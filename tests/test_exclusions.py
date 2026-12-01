@@ -104,7 +104,7 @@ def test_marking_a_box_in_the_app_writes_the_file_and_is_passed_to_the_job(win, 
     win.last_settings = ProcessSettings(output=str(tmp_path / "o.mp4"), log_dir=str(tmp_path / "logs"), work_dir=str(tmp_path / "work"))
     open_clip(win)
     win.act_exclude.setChecked(True)                       # no kept run: refused with a message
-    assert not win.act_exclude.isChecked() and "지난 실행" in win.statusBar().currentMessage()
+    assert not win.act_exclude.isChecked() and "지난번 처리" in win.statusBar().currentMessage()
     win._job_masks = FakeMasks()
     win._set_checked(win.act_last, True)
     win.act_exclude.setChecked(True)

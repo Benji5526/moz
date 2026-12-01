@@ -49,7 +49,7 @@ class ReviewPanel(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.data: Optional[ReviewData] = None
-        self.banner = QLabel("불러온 검수 로그가 없습니다.")
+        self.banner = QLabel("불러온 검수 기록가 없습니다.")
         self.banner.setWordWrap(True)
         self.sev = QComboBox()
         for text, val in (("경고와 오류", "warn"), ("오류만", "error"), ("전부 (참고 포함)", "info")):
@@ -72,7 +72,7 @@ class ReviewPanel(QWidget):
         self.prev_btn = QPushButton("이전 항목 (B)")
         self.next_btn = QPushButton("다음 항목 (M)")
         self.done_btn = QPushButton("확인함 표시/해제 (R)")
-        self.reproc_btn = QPushButton("수정한 클릭 지점으로 다시 처리")
+        self.reproc_btn = QPushButton("수정한 대상으로 다시 처리")
         row1 = QHBoxLayout()
         for w in (self.sev, self.obj, self.hide_done):
             row1.addWidget(w)
@@ -115,14 +115,14 @@ class ReviewPanel(QWidget):
 
     def set_banner(self, stale: Optional[List[str]]):
         if self.data is None:
-            self.banner.setText("불러온 검수 로그가 없습니다. 영상을 처리하거나 파일 > 검수 로그 열기를 사용하세요.")
+            self.banner.setText("불러온 검수 기록가 없습니다. 영상을 처리하거나 파일 > 검수 기록 열기를 사용하세요.")
             self.banner.setStyleSheet("")
         elif stale:
             self.banner.setText("최신 상태가 아님: " + "; ".join(stale))
             self.banner.setStyleSheet("color: #ff6b6b; font-weight: bold")
         else:
             m = self.data.meta
-            self.banner.setText(f"실행 {m.get('run_id', '?')} ({m.get('created', '')})의 로그입니다. 현재 클릭 지점 및 결과 영상과 일치합니다."
+            self.banner.setText(f"실행 {m.get('run_id', '?')} ({m.get('created', '')})의 로그입니다. 현재 대상 및 결과 영상과 일치합니다."
                                 + (f" 조각 1-{m['reused_chunks']}은(는) 이전 실행 결과를 재사용했습니다." if m.get("reused_chunks") else ""))
             self.banner.setStyleSheet("color: #5cc46a")
 

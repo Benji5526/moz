@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QDialog, QDialogButtonBox, QLa
 
 from .ko_text import status_text
 
-HEADERS = ["시작한 시각", "상태", "끝난 조각", "다시 쓴 조각", "클릭 지점 파일 표식", "결과 영상", "오류 내용"]
+HEADERS = ["시작한 시각", "상태", "끝난 조각", "다시 쓴 조각", "대상 파일 표식", "결과 영상", "오류 내용"]
 
 
 def job_rows(jobs: List[dict]) -> List[List[str]]:

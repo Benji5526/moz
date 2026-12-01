@@ -225,9 +225,9 @@ def test_brush_paints_erases_undoes_and_saves(win, tmp_path):
     m = win.store.get_mask(1, 30)
     assert m is not None and m.shape == (360, 640) and win.dirty
     assert m[160, 100] and m[180, 120] and m[160, 72] and not m[160, 60] and not m[100, 300]      # along the path, radius 10
-    assert "그린 마스크 1" in win.obj_list.item(0).text() and win.timeline_view._objects[0][2] == [30]
+    assert "직접 칠한 영역 1" in win.obj_list.item(0).text() and win.timeline_view._objects[0][2] == [30]
     ov = win.view.overlay()
-    assert len(ov["masks"]) == 1 and "그린 마스크" in ov["note"] and ov["masks"][0].pixelColor(100, 160).alpha() > 0
+    assert len(ov["masks"]) == 1 and "직접 칠한 영역" in ov["note"] and ov["masks"][0].pixelColor(100, 160).alpha() > 0
     area = int(m.sum())
 
     drag(win, [(120, 180), (120, 200)], label=0)                                     # right-drag erases
@@ -298,7 +298,7 @@ def test_brush_starts_from_the_mask_that_is_shown(win, tmp_path):
     drag(win, [(140, 180), (150, 180)])                                              # add a bit to the right of the square
     m = win.store.get_mask(1, 30)
     assert m[180, 100] and m[180, 148] and int(m.sum()) > int(win._resize_mask(shown).sum())   # the previewed mask plus the stroke
-    assert "그린 마스크" in win.view.overlay()["note"]                                # the drawn mask is what is shown now
+    assert "직접 칠한 영역" in win.view.overlay()["note"]                                # the drawn mask is what is shown now
     assert win.save_points() and len(win.corrections_saved) == 1
     rec = load_correction(win.corrections_saved[0])
     assert rec["before_source"] == "preview" and rec["removed_px"] == 0 and 0 < rec["added_px"] < 600

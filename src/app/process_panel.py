@@ -98,9 +98,9 @@ class ProcessPanel(QWidget):
             self.detail.setText(f"{ev.get('total_frames')}프레임, {ev.get('chunks')}개 조각"
                                 + (f" - 모자이크 설정 변경: {ev['rerender_chunks']}개 조각은 모자이크만 다시 적용 (추적 재사용)"
                                    if ev.get("rerender_chunks") else
-                                   f" - 클릭 지점 변경: 조각 1-{ev['reused_chunks']} 재사용, 나머지 다시 처리"
+                                   f" - 대상 변경: 조각 1-{ev['reused_chunks']} 재사용, 나머지 다시 처리"
                                    if ev.get("points_changed") and ev.get("reused_chunks") else
-                                   f" - 클릭 지점 변경: 전체 다시 처리" if ev.get("points_changed") else
+                                   f" - 대상 변경: 전체 다시 처리" if ev.get("points_changed") else
                                    f" (조각 {ev['resume_from_chunk'] + 1}부터 이어하기)" if ev.get("resume_from_chunk") else ""))
         if kind == "progress":
             self.stage.setText(f"조각 {ev['chunk'] + 1}/{ev['chunks']}: {STAGE_TEXT.get(ev['stage'], ev['stage'])}")

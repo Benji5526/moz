@@ -92,7 +92,7 @@ def test_staleness_banner_follows_point_edits(win, tmp_path):
     win.load_review(path)
     assert "일치합니다" in win.review_panel.banner.text()
     win.view.handle_click(*_widget_pos(win, 100, 100), 1)                                       # unsaved edit
-    assert "저장하지 않은 클릭 지점 수정" in win.review_panel.banner.text()
+    assert "저장하지 않은 대상 변경" in win.review_panel.banner.text()
     assert win.save_points()
     assert "points file changed" in win.review_panel.banner.text()
     win.undo_point()
@@ -132,7 +132,7 @@ def test_reprocess_without_kept_chunks_says_so(win, tmp_path):
     texts = []
     win.ask_confirm = lambda t: texts.append(t) or False                                        # user declines
     win.reprocess()
-    assert pump(lambda: bool(texts), 60) and "보관된 중간 조각이 없습니다" in texts[0] and "전체 160프레임" in texts[0]
+    assert pump(lambda: bool(texts), 60) and "보관된 중간 파일이 없습니다" in texts[0] and "전체 160프레임" in texts[0]
     assert not win.job_running
 
 

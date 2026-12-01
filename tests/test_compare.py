@@ -147,19 +147,19 @@ def test_compare_with_the_last_run_then_keep(win, tmp_path):
     assert not win.compare_keep.isEnabled() and not win.compare_mode.isEnabled()
     win.goto(30)
     pump(lambda: shown_code(win) == 30)
-    assert win.start_compare() is False and "클릭이나 그린 마스크가 없습니다" in win.errors[-1]    # nothing to track from on this frame
+    assert win.start_compare() is False and "클릭이나 직접 칠한 영역이 없습니다" in win.errors[-1]    # nothing to track from on this frame
     paint_big_blob(win)
     drawn = win.store.get_mask(1, 30)
     win.compare_frames.setValue(20)
     assert not win.preview.is_on()
     assert win.start_compare() and win.preview.is_on() and win.act_live.isChecked()  # the preview process is started for it
-    assert "시험 추적 중" in win.compare_info.text() and "시험 추적 중" in win.view.overlay()["note"]
+    assert "짧게 따라가 보는 중" in win.compare_info.text() and "짧게 따라가 보는 중" in win.view.overlay()["note"]
     assert pump(lambda: win._compare is not None and win._compare["ready"], timeout=90), win.errors
     cmp = win._compare
     assert (cmp["oid"], cmp["start"], cmp["n"], cmp["before_source"]) == (1, 30, 20, "last_run")
     assert len(cmp["after"]) == 20 and all(m is not None for m in cmp["after"]) and len(cmp["stats"]) == 20
     assert cmp["stats"][0]["after_px"] > 2 * cmp["stats"][0]["before_px"] > 0 and cmp["stats"][0]["iou"] < 0.6
-    assert "지난 실행의 마스크" in win.compare_info.text() and "달라진 프레임(겹침 90% 미만): 20개" in win.compare_info.text()
+    assert "지난번 처리의 가릴 영역" in win.compare_info.text() and "달라진 프레임(겹침 90% 미만): 20개" in win.compare_info.text()
     assert win.timeline_view._highlight == (30, 50) and win.compare_keep.isEnabled()
 
     ov = win.view.overlay()                                                          # frame 30, "difference" view
@@ -167,9 +167,9 @@ def test_compare_with_the_last_run_then_keep(win, tmp_path):
     kept, added, removed = ov["masks"]
     assert kept.pixelColor(50, 90).alpha() > 0 and added.pixelColor(22, 62).alpha() > 0 and removed.pixelColor(50, 90).alpha() == 0
     win.compare_mode.setCurrentIndex(win.compare_mode.findData("before"))
-    assert len(win.view.overlay()["masks"]) == 1 and "수정 전" in win.view.overlay()["note"]
+    assert len(win.view.overlay()["masks"]) == 1 and "고치기 전" in win.view.overlay()["note"]
     win.compare_mode.setCurrentIndex(win.compare_mode.findData("after"))
-    assert "수정 후" in win.view.overlay()["note"]
+    assert "고친 후" in win.view.overlay()["note"]
     win.compare_mode.setCurrentIndex(win.compare_mode.findData("diff"))
     win.goto(45)                                                                     # later in the range: the square has moved on
     assert "[비교 16/20]" in win.view.overlay()["note"]
@@ -199,7 +199,7 @@ def test_compare_without_a_run_tracks_the_old_prompt_too_and_revert_restores_it(
     cmp = win._compare
     assert cmp["before_source"] == "trial" and len(cmp["before"]) == 10              # no kept run: the click alone was tracked as "before"
     assert cmp["stats"][0]["after_px"] > cmp["stats"][0]["before_px"] > 0
-    assert "고치기 전 상태로 시험 추적" in win.compare_info.text() and len(win.view.overlay()["masks"]) == 3
+    assert "고치기 전 상태로 짧게 따라가 본 결과" in win.compare_info.text() and len(win.view.overlay()["masks"]) == 3
 
     drag_mask = win.store.get_mask(1, 30).copy()
     win.act_brush.setChecked(True)                                                   # painting again changes the prompt: the comparison is dropped
@@ -230,7 +230,7 @@ def test_compare_on_a_clicked_frame_without_a_drawn_mask(win, tmp_path):
     assert pump(lambda: win._compare is not None and win._compare["ready"], timeout=90), win.errors
     cmp = win._compare
     assert cmp["n"] == 10 and cmp["before_source"] == "none" and cmp["before"] is None   # clipped at the end; nothing to compare with
-    assert len(win.view.overlay()["masks"]) == 1 and "비교할 수정 전 마스크가 없습니다" in win.view.overlay()["note"]
+    assert len(win.view.overlay()["masks"]) == 1 and "비교할 고치기 전 가릴 영역이 없습니다" in win.view.overlay()["note"]
     assert "없음" in win.compare_info.text()
     win.revert_correction()                                                          # nothing drawn here: nothing is removed
     assert win._compare is None and len(win.store.points) == 1

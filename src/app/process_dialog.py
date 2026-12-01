@@ -315,13 +315,13 @@ class ProcessDialog(QDialog):
         self.test_n.setValue(0)
         self.test_n.setToolTip("설정을 시험해 볼 때, 영상 앞부분의 이 프레임 수만 처리합니다. 0이면 영상 전체를 처리합니다.")
         form.addRow("앞부분만 시험 처리 (프레임 수)", self.test_n)
-        self.keep = QCheckBox("중간 조각 파일 보관 (고친 뒤 다시 처리할 때 빨라짐)")
+        self.keep = QCheckBox("중간 파일 파일 보관 (고친 뒤 다시 처리할 때 빨라짐)")
         self.keep.setChecked(st.keep_chunks)
-        self.keep.setToolTip("처리하면서 만든 조각 파일과 추적 결과를 지우지 않고 둡니다. 클릭 지점이나 모자이크 설정을 고친 뒤 다시 처리할 때 "
-                             "바뀐 부분만 다시 하므로 빨라집니다. 결과 영상 크기만큼 디스크 공간을 더 씁니다. '지난 실행의 마스크 보기'에도 필요합니다.")
+        self.keep.setToolTip("처리하면서 만든 조각 파일과 추적 결과를 지우지 않고 둡니다. 대상이나 모자이크 설정을 고친 뒤 다시 처리할 때 "
+                             "바뀐 부분만 다시 하므로 빨라집니다. 결과 영상 크기만큼 디스크 공간을 더 씁니다. '지난번 처리의 가릴 영역 보기'에도 필요합니다.")
         form.addRow(self.keep)
         self.resume = QCheckBox("이 영상의 이전 처리 결과 이어서 쓰기 (바뀐 부분만 다시 처리)")
-        self.resume.setToolTip("이전에 '중간 조각 파일 보관'을 켜고 처리한 결과가 있어야 합니다. 클릭 지점을 바꿨으면 그 조각부터 다시 처리하고, "
+        self.resume.setToolTip("이전에 '중간 파일 파일 보관'을 켜고 처리한 결과가 있어야 합니다. 대상을 바꿨으면 그 조각부터 다시 처리하고, "
                                "가리는 방식·셀 크기·여백·저장 방식만 바꿨으면 모자이크만 다시 입힙니다. 그 밖의 설정"
                                "(조각 크기, 분석용 화면 크기, 자동 탐지, 안전 모드, 모델)은 이전과 같아야 합니다.")
         form.addRow(self.resume)
