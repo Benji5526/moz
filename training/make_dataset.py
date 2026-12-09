@@ -69,6 +69,8 @@ def main(argv=None) -> int:
     ap.add_argument("--every", type=int, default=15, help="take every N-th labelled frame (neighbouring frames are near duplicates)")
     ap.add_argument("--background", type=float, default=0.3, help="frames without regions, as a share of the labelled ones")
     ap.add_argument("--val-part", type=float, default=0.2)
+    ap.add_argument("--summary-out", help="also write the printed summary to this JSON file")
+    ap.add_argument("--progress-json", action="store_true", help="print '@@STEP {json}' progress lines (for the desktop app)")
     ap.add_argument("--width", type=int, default=1280, help="stored image width (the detector trains at 640; more keeps small things)")
     a = ap.parse_args(argv)
     out = os.path.join(DATA_DIR, a.name)
@@ -78,10 +80,14 @@ def main(argv=None) -> int:
     if not a.video and not a.val_video:
         ap.error("give at least one --video")
     videos = {"train": [], "val": []}
+    n_videos = 0
     val_set = {os.path.abspath(p) for p in a.val_video}
     for path in list(a.video) + [p for p in a.val_video if p not in a.video]:
         info = probe_video(path)
         is_val_video = os.path.abspath(path) in val_set
+        if a.progress_json:
+            n_videos += 1
+            print("@@STEP " + json.dumps({"done": n_videos - 1, "total": len(set(a.video) | set(a.val_video)), "unit": "videos"}), flush=True)
         lab = os.path.join(a.labels_dir, info.fingerprint + ".json")
         if not os.path.isfile(lab):
             raise SystemExit(f"no label file for this video ({lab}). Run tools/pair_labels.py on it and its mosaicked copy first.")
@@ -134,6 +140,9 @@ def main(argv=None) -> int:
     with open(os.path.join(out, "summary.json"), "w", encoding="utf-8") as fh:
         json.dump(summary, fh, indent=1)
     print(json.dumps(summary, indent=1))
+    if a.summary_out:
+        with open(a.summary_out, "w", encoding="utf-8") as fh:
+            json.dump({**summary, "manifest": manifest}, fh, indent=1)
     if counts["val"][0] == 0 or counts["train"][0] == 0:
         print("WARNING: one of the two parts is empty - the dataset is too small to train or to judge a model on.")
     if split_kind == "time_blocks":

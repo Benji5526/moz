@@ -50,6 +50,39 @@ def data_dir(*parts: str) -> str:
     return os.path.join(data_root(), *parts)
 
 
+TRAIN_HOME_ENV = "MOZ_TRAIN_HOME"
+
+
+def train_home():
+    """Folder of the source checkout that holds the training tools (training/, tools/, .venv, .venv-train), or None.
+    A source checkout is its own training home. The packaged app has neither the scripts nor Ultralytics (size, licence):
+    it is told where the checkout is by the environment variable MOZ_TRAIN_HOME or the first line of
+    <app_root>/config/train_home.txt, and switches its training window off when there is none."""
+    cands = [os.environ.get(TRAIN_HOME_ENV, "").strip()]
+    try:
+        with open(os.path.join(app_root(), "config", "train_home.txt"), encoding="utf-8-sig") as f:
+            cands.append(f.readline().strip())
+    except OSError:
+        pass
+    if not is_frozen():
+        cands.append(app_root())
+    for c in cands:
+        if c and os.path.isfile(os.path.join(c, "training", "train.py")):
+            return os.path.abspath(c)
+    return None
+
+
+def train_python(kind: str = "app"):
+    """Interpreter of the training checkout: kind "app" = the app environment (.venv: labels, datasets, evaluation, runner),
+    "train" = the training environment (.venv-train: Ultralytics). None when it does not exist."""
+    home = train_home()
+    if not home:
+        return None
+    p = os.path.join(home, ".venv-train" if kind == "train" else ".venv", "Scripts" if os.name == "nt" else "bin",
+                     "python.exe" if os.name == "nt" else "python")
+    return p if os.path.isfile(p) else None
+
+
 def worker_command() -> List[str]:
     """Command line (without arguments) that starts the processing worker."""
     if is_frozen():

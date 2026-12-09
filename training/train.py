@@ -27,6 +27,8 @@ def main(argv=None) -> int:
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--device", default="0")
     ap.add_argument("--run", default="train")
+    ap.add_argument("--report-out", help="also write the final report to this JSON file")
+    ap.add_argument("--progress-json", action="store_true", help="print '@@STEP {json}' after every epoch (for the desktop app)")
     a = ap.parse_args(argv)
     need_ultralytics()
     from src.gpu_queue import GpuLock
@@ -43,6 +45,11 @@ def _train(a) -> int:
         raise SystemExit(f"base weights not found: {a.base}\nNothing is downloaded automatically. Put the file there, or use a "
                          f"model description such as yolov8n.yaml to train from nothing.")
     model = YOLO(a.base)
+    if a.progress_json:
+        def epoch_done(trainer):
+            print("@@STEP " + json.dumps({"done": min(int(trainer.epoch) + 1, int(trainer.epochs)), "total": int(trainer.epochs), "unit": "epochs"}), flush=True)
+        model.add_callback("on_fit_epoch_end", epoch_done)
+        print("@@STEP " + json.dumps({"done": 0, "total": a.epochs, "unit": "epochs"}), flush=True)
     project = os.path.join(RUNS_DIR, a.name)
     model.train(data=data, epochs=a.epochs, imgsz=a.imgsz, batch=a.batch, device=a.device, project=project, name=a.run, exist_ok=True,
                 workers=0, plots=False, pretrained=a.base.endswith(".pt"), verbose=False)
@@ -79,6 +86,9 @@ def _train(a) -> int:
     with open(os.path.join(run_dir, "report.json"), "w", encoding="utf-8") as fh:
         json.dump(report, fh, indent=1)
     print(json.dumps(report, indent=1))
+    if a.report_out:
+        with open(a.report_out, "w", encoding="utf-8") as fh:
+            json.dump({**report, "run_dir": run_dir}, fh, indent=1)
     return 0
 
 

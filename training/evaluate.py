@@ -171,13 +171,9 @@ def main(argv=None) -> int:
     images, labels = os.path.join(base, "images", "val"), os.path.join(base, "labels", "val")
     if not glob.glob(os.path.join(images, "*.jpg")):
         raise SystemExit(f"no validation images in {images}")
-    results = {}
-    if a.standard:
-        det = NudenetDetector(a.threshold, model_path=a.standard_model, resolution=a.standard_res, device=a.device)
-        results["standard NudeNet" + (f" ({os.path.basename(a.standard_model)})" if a.standard_model else "")] = evaluate(det, images, labels, a.grow)
-    for m in a.models:
-        det = NudenetDetector(a.threshold, model_path=m, device=a.device)
-        results[os.path.basename(os.path.dirname(os.path.abspath(m))) + "/" + os.path.basename(m)] = evaluate(det, images, labels, a.grow)
+    from src.gpu_queue import GpuLock
+    with GpuLock("model comparison " + a.name, on_wait=lambda h: print(f"waiting for the GPU: in use by {h.get('what')}", flush=True)):
+        results = _run_models(a, images, labels)
     names = list(results)
     report = {"dataset": a.name, "validation": split_note(base), "threshold": a.threshold, "grow": a.grow, "reference": names[0] if names else None,
               "models": results,
@@ -189,6 +185,17 @@ def main(argv=None) -> int:
         with open(a.output, "w", encoding="utf-8") as f:
             f.write(text)
     return 0
+
+
+def _run_models(a, images: str, labels: str) -> dict:
+    results = {}
+    if a.standard:
+        det = NudenetDetector(a.threshold, model_path=a.standard_model, resolution=a.standard_res, device=a.device)
+        results["standard NudeNet" + (f" ({os.path.basename(a.standard_model)})" if a.standard_model else "")] = evaluate(det, images, labels, a.grow)
+    for m in a.models:
+        det = NudenetDetector(a.threshold, model_path=m, device=a.device)
+        results[os.path.basename(os.path.dirname(os.path.abspath(m))) + "/" + os.path.basename(m)] = evaluate(det, images, labels, a.grow)
+    return results
 
 
 if __name__ == "__main__":

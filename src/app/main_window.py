@@ -267,6 +267,10 @@ class MainWindow(QMainWindow):
         e = self.menuBar().addMenu("편집(&E)")
         e.addAction(act("이 프레임의 마지막 점 되돌리기", "U", self.undo_point))
         e.addAction(act("이 프레임에서 이 대상의 점 지우기", "X", self.clear_frame_points))
+        tm = self.menuBar().addMenu("학습(&T)")
+        self.act_train = act("학습 창 열기...", "Ctrl+Shift+T", self.open_train_dialog)
+        self.act_train.setToolTip("직접 모자이크해 둔 영상으로 탐지 모델을 가르치고, 비교하고, 쓸 모델을 고르는 창을 엽니다.")
+        tm.addAction(self.act_train)
         e.addSeparator()
         e.addAction(self.act_brush)
         e.addAction(self.act_undo_stroke)
@@ -978,6 +982,16 @@ class MainWindow(QMainWindow):
         self.exclusions = []
         self._save_exclusions()
         self._update_overlay()
+
+    def open_train_dialog(self):
+        """The training window (not modal: a training run takes hours, the app stays usable)."""
+        from .train_dialog import TrainDialog
+        if getattr(self, "_train_dialog", None) is None:
+            self._train_dialog = TrainDialog(self)
+        self._train_dialog.show()
+        self._train_dialog.raise_()
+        self._train_dialog.activateWindow()
+        return self._train_dialog
 
     def _points_sha(self) -> Optional[str]:
         try:

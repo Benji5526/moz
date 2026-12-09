@@ -25,7 +25,7 @@ import shutil
 import time
 from typing import List, Optional
 
-from .paths import app_root
+from .paths import app_root, train_home
 
 STATES = ("candidate", "evaluated", "approved", "rejected")
 ACTIVE_WORD = "active"
@@ -36,7 +36,8 @@ class RegistryError(RuntimeError):
 
 
 def registry_dir() -> str:
-    d = os.environ.get("MOZ_MODEL_REGISTRY") or os.path.join(app_root(), "models", "registry")
+    # one registry for the packaged app and the source checkout: the one in the training checkout when there is one
+    d = os.environ.get("MOZ_MODEL_REGISTRY") or os.path.join(train_home() or app_root(), "models", "registry")
     os.makedirs(d, exist_ok=True)
     return d
 
