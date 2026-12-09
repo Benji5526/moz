@@ -151,8 +151,27 @@ def pair_summary_text(res: dict) -> str:
     lines = [f"두 영상이 맞는 정도: {match_text(res.get('background_difference'))}",
              f"비교한 프레임 {n}개 중 가려진 곳이 있는 프레임 {k}개 ({100 * k / n:.0f}%)" if n else "비교한 프레임이 없습니다",
              f"가려진 영역 {res.get('regions', 0)}개"]
-    if res.get("offset"):
+    al, segs = res.get("alignment") or {}, res.get("segments") or []
+    if al.get("cut") and len(segs) >= 2:
+        lines.append(f"두 영상의 길이가 달랐습니다. 중간(원본 {segs[0]['first'] + segs[0]['frames']}번째 프레임 근처)에서 "
+                     f"{abs(al.get('cut_frames') or 0)}프레임이 {'빠져' if (al.get('cut_frames') or 0) > 0 else '더 들어가'} 있어서, 앞뒤 두 구간으로 나눠 맞췄습니다")
+    elif res.get("offset"):
         lines.append(f"두 영상이 {abs(res['offset'])}프레임 어긋나 있어서 맞춰서 비교했습니다")
+    geo = res.get("geometry") or {}
+    if geo.get("corrected"):
+        lines.append(f"모자이크한 영상의 화면이 원본보다 {abs(1 / geo['scale'] - 1) * 100:.1f}% {'확대' if geo['scale'] < 1 else '축소'}돼 있어서 "
+                     "크기와 위치를 맞춘 뒤 비교했습니다")
+        if (geo.get("scale_spread") or 0) > 0.004:
+            lines.append("주의: 확대 정도가 영상 중간에 바뀝니다. 그런 구간의 정답은 어긋날 수 있습니다")
+    if res.get("frames_colour_fitted"):
+        lines.append(f"색이 다르게 보정된 프레임 {res['frames_colour_fitted']}개는 색을 맞춘 뒤 비교했습니다")
+    if (res.get("step") or 1) > 1:
+        lines.append(f"{res['step']}프레임마다 한 장씩 비교했습니다 (이웃한 프레임은 거의 같아서 학습에는 차이가 없습니다)")
+    if al and al.get("confident") is False:
+        lines.append("주의: 영상의 처음이나 끝이 거의 움직임이 없는 장면이라, 두 영상을 정확히 맞췄는지 확신하기 어렵습니다")
+    for i, sg in enumerate(segs):
+        if len(segs) > 1 and sg.get("difference") is not None and sg["difference"] > 6:
+            lines.append(f"주의: {i + 1}번째 구간은 잘 안 맞습니다 (배경 차이 {sg['difference']:g}). 잘린 곳이 더 있을 수 있습니다")
     if res.get("frames_skipped_global_change"):
         lines.append(f"화면 대부분이 달라서 건너뛴 프레임 {res['frames_skipped_global_change']}개 (색 보정이나 화면 전환 효과일 수 있습니다)")
     if res.get("static_places"):

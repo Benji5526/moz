@@ -31,13 +31,20 @@ from src.pair_labels import load_labels  # noqa: E402
 from src.video_io import FrameReader, probe_video  # noqa: E402
 
 
+def compared_frames(doc: dict):
+    """The frames of the original that were compared with the mosaicked copy (every step-th frame of each matched stretch)."""
+    step = max(1, doc.get("step", 1))
+    segs = doc.get("segments") or [{"first": doc.get("first_frame", 0), "compared": doc["frames_compared"]}]
+    return [s["first"] + i * step for s in segs for i in range(s["compared"])]
+
+
 def pick_frames(doc: dict, every: int, background: float, seed: int = 0):
+    stride = max(1, round(every / max(1, doc.get("step", 1))))      # the labels may already hold only every step-th frame
     labelled = sorted(int(f) for f in doc["frames"])
-    pos = labelled[::max(1, every)]
-    first, n = doc.get("first_frame", 0), doc["frames_compared"]
+    pos = labelled[::stride]
     has = set(labelled)
     # background frames: compared, no region, and not right next to a labelled frame (the mosaic may start a frame late)
-    free = [f for f in range(first, first + n, max(1, every)) if not any((f + d) in has for d in range(-5, 6))]
+    free = [f for f in compared_frames(doc)[::stride] if not any((f + d) in has for d in range(-5, 6))]
     random.Random(seed).shuffle(free)
     neg = sorted(free[:int(round(len(pos) * background))])
     return pos, neg
