@@ -6,6 +6,9 @@ For every ORIGINAL video the label file logs/pair_labels/<fingerprint>.json is u
 original and its mosaicked copy). Frames are taken from the ORIGINAL (the model must learn what the thing looks like, not
 what a mosaic looks like):
   * every --every-th frame that has regions            -> an image with boxes
+    (the regions are cleaned first: pieces lying close together become one box, small specks and regions that are there for
+    one compared frame only are dropped, frames with a region over a quarter of the picture are left out; --raw-labels
+    turns this off, --min-area / --merge-gap / --max-area set it)
   * about --background times as many frames without    -> an image with an empty label file (teaches "nothing here")
 Validation, two ways:
   * --val-video ORIGINAL (repeatable): these videos go to validation as a whole and are never trained on. This is the only
@@ -27,7 +30,7 @@ import cv2
 
 from common import CLASSES, DATA_DIR, ROOT
 
-from src.pair_labels import load_labels  # noqa: E402
+from src.pair_labels import clean_regions, load_labels  # noqa: E402
 from src.video_io import FrameReader, probe_video  # noqa: E402
 
 
@@ -38,10 +41,12 @@ def compared_frames(doc: dict):
     return [s["first"] + i * step for s in segs for i in range(s["compared"])]
 
 
-def pick_frames(doc: dict, every: int, background: float, seed: int = 0):
+def pick_frames(doc: dict, every: int, background: float, seed: int = 0, frames=None):
+    """frames: the cleaned regions (clean_regions) when the label file's own are not used as they are. A frame whose regions
+    were all cleaned away is neither an example nor a background frame: nobody knows what it shows."""
     stride = max(1, round(every / max(1, doc.get("step", 1))))      # the labels may already hold only every step-th frame
     labelled = sorted(int(f) for f in doc["frames"])
-    pos = labelled[::stride]
+    pos = sorted(int(f) for f in (doc["frames"] if frames is None else frames))[::stride]
     has = set(labelled)
     # background frames: compared, no region, and not right next to a labelled frame (the mosaic may start a frame late)
     free = [f for f in compared_frames(doc)[::stride] if not any((f + d) in has for d in range(-5, 6))]
@@ -78,6 +83,11 @@ def main(argv=None) -> int:
     ap.add_argument("--val-part", type=float, default=0.2)
     ap.add_argument("--summary-out", help="also write the printed summary to this JSON file")
     ap.add_argument("--progress-json", action="store_true", help="print '@@STEP {json}' progress lines (for the desktop app)")
+    ap.add_argument("--min-area", type=float, default=0.3,
+                    help="smallest region kept, in percent of the frame (smaller ones are mostly compression specks)")
+    ap.add_argument("--merge-gap", type=float, default=1.0, help="pieces closer than this (percent of the frame's width) become one box")
+    ap.add_argument("--max-area", type=float, default=25.0, help="a frame with a region above this (percent) is left out")
+    ap.add_argument("--raw-labels", action="store_true", help="use the label file's regions as they are (no cleaning)")
     ap.add_argument("--width", type=int, default=1280, help="stored image width (the detector trains at 640; more keeps small things)")
     a = ap.parse_args(argv)
     out = os.path.join(DATA_DIR, a.name)
@@ -100,7 +110,9 @@ def main(argv=None) -> int:
             raise SystemExit(f"no label file for this video ({lab}). Run tools/pair_labels.py on it and its mosaicked copy first.")
         doc = load_labels(lab)
         W, H = doc["size"]
-        pos, neg = pick_frames(doc, a.every, a.background)
+        regions, cleaned = (doc["frames"], None) if a.raw_labels else clean_regions(
+            doc, a.min_area / 100, a.merge_gap / 100, max_area=a.max_area / 100)
+        pos, neg = pick_frames(doc, a.every, a.background, frames=regions)
         wanted = {f: True for f in pos}
         wanted.update({f: False for f in neg})
         blocks = [] if val_set else val_blocks(info.nb_frames, a.val_part)
@@ -120,7 +132,7 @@ def main(argv=None) -> int:
                 stem = f"{info.fingerprint[:12]}_{f:07d}"
                 cv2.imwrite(os.path.join(out, "images", split, stem + ".jpg"), img, [cv2.IMWRITE_JPEG_QUALITY, 92])
                 lines = []
-                for x1, y1, x2, y2 in (doc["frames"].get(str(f), []) if wanted[f] else []):
+                for x1, y1, x2, y2 in (regions.get(str(f), []) if wanted[f] else []):
                     lines.append(f"0 {(x1 + x2) / 2 / W:.6f} {(y1 + y2) / 2 / H:.6f} {(x2 - x1) / W:.6f} {(y2 - y1) / H:.6f}")
                 with open(os.path.join(out, "labels", split, stem + ".txt"), "w", encoding="utf-8") as fh:
                     fh.write("\n".join(lines))
@@ -131,7 +143,7 @@ def main(argv=None) -> int:
         for part in ("train", "val"):
             if per_video[part]:
                 videos[part].append({"fingerprint": info.fingerprint, "images": per_video[part], "frames": info.nb_frames,
-                                     "size": [W, H], "fps": round(info.fps, 3)})
+                                     "size": [W, H], "fps": round(info.fps, 3), "cleaned": cleaned})
     split_kind = "holdout_videos" if val_set else "time_blocks"
     manifest = {"version": 1, "name": a.name, "created": time.strftime("%Y-%m-%d %H:%M:%S"), "classes": CLASSES, "split": split_kind,
                 "every": a.every, "background": a.background, "width": a.width, "val_part": None if val_set else a.val_part,
@@ -142,7 +154,7 @@ def main(argv=None) -> int:
     with open(os.path.join(out, "data.yaml"), "w", encoding="utf-8") as fh:
         fh.write(f"path: {out.replace(os.sep, '/')}\ntrain: images/train\nval: images/val\nnames:\n" +
                  "".join(f"  {i}: {n}\n" for i, n in enumerate(CLASSES)))
-    summary = {"dataset": out, "videos": len(videos["train"]) + len(videos["val"]), "split": split_kind,
+    summary = {"dataset": out, "videos": len({v["fingerprint"] for part in videos.values() for v in part}), "split": split_kind,
                **{k: {"images": v[0], "boxes": v[1], "background_images": v[2]} for k, v in counts.items()}}
     with open(os.path.join(out, "summary.json"), "w", encoding="utf-8") as fh:
         json.dump(summary, fh, indent=1)

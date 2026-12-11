@@ -412,3 +412,59 @@ def load_labels(path: str) -> dict:
     if doc.get("version") != VERSION:
         raise ValueError(f"unsupported label file version {doc.get('version')!r}")
     return doc
+
+
+def _merge_near(boxes: List[Box], gap_x: float, gap_y: float) -> List[Box]:
+    """Join boxes that overlap or lie within the gap of each other (repeated until nothing joins)."""
+    out = [list(b) for b in boxes]
+    joined = True
+    while joined:
+        joined = False
+        for i in range(len(out)):
+            for j in range(len(out) - 1, i, -1):
+                a, b = out[i], out[j]
+                if a[0] - gap_x <= b[2] and b[0] - gap_x <= a[2] and a[1] - gap_y <= b[3] and b[1] - gap_y <= a[3]:
+                    out[i] = [min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])]
+                    del out[j]
+                    joined = True
+    return [tuple(b) for b in out]
+
+
+def _iou(a: Box, b: Box) -> float:
+    inter = max(0, min(a[2], b[2]) - max(a[0], b[0])) * max(0, min(a[3], b[3]) - max(a[1], b[1]))
+    return inter / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter + 1e-9)
+
+
+def clean_regions(doc: dict, min_area: float = 0.003, gap: float = 0.01, min_iou: float = 0.2,
+                  max_area: float = 0.25) -> Tuple[Dict[str, List[Box]], dict]:
+    """The regions of a label file without the fragments a frame comparison leaves behind.
+
+    A mosaic somebody put on is one patch of some size that stays for a while; compression differences between the two files
+    are small specks that come and go. So, per frame: pieces closer than `gap` (share of the frame's width) become one box;
+    a box is kept when it covers at least `min_area` of the frame AND a kept-size box overlaps it (IoU >= min_iou) in the
+    compared frame before or after. A frame with a box above `max_area` is left out as a whole (the two files differ over a
+    large part of the picture there: not a mosaic, and nothing in that frame can be trusted).
+    Returns (frames, counts); the label file itself is not changed."""
+    W, H = doc["size"]
+    step = max(1, doc.get("step", 1))
+    merged = {}
+    n_in = 0
+    for k, boxes in doc["frames"].items():
+        n_in += len(boxes)
+        m = _merge_near([tuple(b) for b in boxes], gap * W, gap * W)
+        merged[int(k)] = [b for b in m if (b[2] - b[0]) * (b[3] - b[1]) >= min_area * W * H]
+    frames = {}
+    n_big = n_out = n_huge = 0
+    for f, boxes in merged.items():
+        n_big += len(boxes)
+        if any((b[2] - b[0]) * (b[3] - b[1]) > max_area * W * H for b in boxes):
+            n_huge += 1
+            continue
+        near = merged.get(f - step, []) + merged.get(f + step, [])
+        keep = [list(b) for b in boxes if any(_iou(b, o) >= min_iou for o in near)]
+        if keep:
+            frames[str(f)] = keep
+            n_out += len(keep)
+    return frames, {"min_area": min_area, "gap": gap, "min_iou": min_iou, "max_area": max_area,
+                    "frames_dropped_too_large": n_huge, "regions_in": n_in, "regions_after_size": n_big,
+                    "regions_out": n_out, "frames_in": len(doc["frames"]), "frames_out": len(frames)}

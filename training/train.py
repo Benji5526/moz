@@ -27,6 +27,12 @@ def main(argv=None) -> int:
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--device", default="0")
     ap.add_argument("--run", default="train")
+    ap.add_argument("--workers", type=int, default=min(8, max(1, (os.cpu_count() or 2) - 2)),
+                    help="processes that load and augment images. With 0 (the old setting) one process does it all and the GPU waits")
+    ap.add_argument("--cache", default="ram", choices=["ram", "disk", "off"],
+                    help="keep the decoded images in memory instead of decoding the JPEGs again every epoch (falls back when memory is short)")
+    ap.add_argument("--patience", type=int, default=20, help="stop when validation has not improved for N epochs (0 = never stop early)")
+    ap.add_argument("--resume", action="store_true", help="go on with a run that was interrupted (from its last finished epoch)")
     ap.add_argument("--report-out", help="also write the final report to this JSON file")
     ap.add_argument("--progress-json", action="store_true", help="print '@@STEP {json}' after every epoch (for the desktop app)")
     a = ap.parse_args(argv)
@@ -44,16 +50,24 @@ def _train(a) -> int:
     if a.base.endswith(".pt") and not os.path.isfile(a.base):
         raise SystemExit(f"base weights not found: {a.base}\nNothing is downloaded automatically. Put the file there, or use a "
                          f"model description such as yolov8n.yaml to train from nothing.")
-    model = YOLO(a.base)
+    project = os.path.join(RUNS_DIR, a.name)
+    last = os.path.join(project, a.run, "weights", "last.pt")
+    if a.resume and not os.path.isfile(last):
+        raise SystemExit(f"nothing to go on with: {last} does not exist")
+    model = YOLO(last if a.resume else a.base)
     if a.progress_json:
         def epoch_done(trainer):
             print("@@STEP " + json.dumps({"done": min(int(trainer.epoch) + 1, int(trainer.epochs)), "total": int(trainer.epochs), "unit": "epochs"}), flush=True)
         model.add_callback("on_fit_epoch_end", epoch_done)
         print("@@STEP " + json.dumps({"done": 0, "total": a.epochs, "unit": "epochs"}), flush=True)
-    project = os.path.join(RUNS_DIR, a.name)
-    model.train(data=data, epochs=a.epochs, imgsz=a.imgsz, batch=a.batch, device=a.device, project=project, name=a.run, exist_ok=True,
-                workers=0, plots=False, pretrained=a.base.endswith(".pt"), verbose=False)
+    if a.resume:
+        model.train(resume=True)                           # same settings and epoch count as the interrupted run
+    else:
+        model.train(data=data, epochs=a.epochs, imgsz=a.imgsz, batch=a.batch, device=a.device, project=project, name=a.run, exist_ok=True,
+                    workers=a.workers, cache=False if a.cache == "off" else a.cache, patience=a.patience or a.epochs, plots=False,
+                    pretrained=a.base.endswith(".pt"), verbose=False)
     run_dir = os.path.join(project, a.run)
+    epochs_run = int(getattr(getattr(model, "trainer", None), "epoch", a.epochs - 1)) + 1      # fewer when it stopped early
     best = YOLO(os.path.join(run_dir, "weights", "best.pt"))
     m = best.val(data=data, imgsz=a.imgsz, device=a.device, project=project, name=a.run + "_val", exist_ok=True, workers=0, plots=False,
                  verbose=False)
@@ -77,7 +91,7 @@ def _train(a) -> int:
             manifest = json.load(fh)                       # which videos (fingerprints) were trained on / held out, and how
     except (OSError, ValueError):
         manifest = None
-    report = {"dataset": a.name, "base": os.path.basename(a.base), "epochs": a.epochs, "imgsz": a.imgsz,
+    report = {"dataset": a.name, "base": os.path.basename(a.base), "epochs": a.epochs, "epochs_run": epochs_run, "imgsz": a.imgsz,
               "base_sha256": sha(a.base) if os.path.isfile(a.base) else None, "batch": a.batch,
               "ultralytics": ultralytics.__version__, "torch": torch.__version__, "trained": time.strftime("%Y-%m-%d %H:%M:%S"),
               "onnx_sha256": sha(os.path.join(run_dir, "model.onnx")), "manifest": manifest,

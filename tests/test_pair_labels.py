@@ -103,6 +103,29 @@ def test_dataset_frames_come_from_the_compared_frames_only():
     assert compared_frames(old) == list(range(2, 32)) and pick_frames(old, 15, 1.0)[0] == [4]
 
 
+def test_cleaning_keeps_the_patch_and_drops_the_specks():
+    import os
+    import sys
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "training"))
+    from make_dataset import pick_frames
+    from src.pair_labels import clean_regions
+    patch = [[400, 300, 500, 400], [505, 300, 600, 400]]          # one mosaic the comparison found as two pieces, 5 px apart
+    frames = {str(f): [list(b) for b in patch] for f in range(0, 50, 5)}
+    frames["10"].append([1500, 900, 1530, 930])                   # a small speck
+    frames["20"].append([1200, 100, 1400, 300])                   # big enough, but there for one compared frame only
+    frames["30"].append([0, 0, 1600, 900])                        # most of the picture differs: the frame cannot be trusted
+    frames["100"] = [[100, 100, 300, 300]]                        # alone in time
+    doc = {"size": [1920, 1080], "step": 5, "frames_compared": 40, "first_frame": 0, "frames": frames}
+    out, counts = clean_regions(doc)
+    assert sorted(int(f) for f in out) == [0, 5, 10, 15, 20, 25, 35, 40, 45]
+    assert all(v == [[400, 300, 600, 400]] for v in out.values())
+    assert counts["regions_in"] == 24 and counts["regions_out"] == 9 and counts["frames_dropped_too_large"] == 1
+    assert doc["frames"]["10"][-1] == [1500, 900, 1530, 930]      # the label file's own regions are left as they were
+    pos, neg = pick_frames(doc, every=5, background=5.0, frames=out)
+    assert pos == sorted(int(f) for f in out)
+    assert not {30, 100} & set(neg) and not {95, 105} & set(neg)  # a frame whose regions were cleaned away is not background
+
+
 def _write_video(path, frames, vf=None):
     cmd = ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", "640x360", "-r", "30", "-i", "-"]
     cmd += (["-vf", vf] if vf else []) + ["-an", "-c:v", "libx264", "-crf", "14", "-pix_fmt", "yuv420p", path]

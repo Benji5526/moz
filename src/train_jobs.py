@@ -80,8 +80,14 @@ def start(kind: str, command: List[str], cwd: str, runner_python: str, title: st
     if os.name == "nt":                                   # no console window, and not a child that dies with the app
         flags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP | getattr(subprocess, "DETACHED_PROCESS", 0)
     env = {k: v for k, v in os.environ.items() if k != "MOZ_GPU_LOCK_HELD"}      # the step is not "inside" the app's GPU lock
-    subprocess.Popen([runner_python, "-m", "src.train_jobs", "run", _path(job["id"])], cwd=cwd, env=env, stdin=subprocess.DEVNULL,
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=flags, close_fds=True)
+    cmd = [runner_python, "-m", "src.train_jobs", "run", _path(job["id"])]
+    kw = dict(cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
+    try:
+        # A program that started us may hold its children in a Windows job that kills them all when it exits (seen twice: a
+        # training run died the second its launcher closed). Leave that job when it lets us.
+        subprocess.Popen(cmd, creationflags=flags | (0x01000000 if os.name == "nt" else 0), **kw)      # CREATE_BREAKAWAY_FROM_JOB
+    except OSError:
+        subprocess.Popen(cmd, creationflags=flags, **kw)
     return job
 
 

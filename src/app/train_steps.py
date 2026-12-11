@@ -196,7 +196,9 @@ def dataset_summary_text(res: dict) -> str:
 
 
 def train_summary_text(res: dict) -> str:
-    return (f"학습이 끝났습니다 ({res.get('epochs')}회 반복, 기반 {res.get('base')}).\n"
+    ran, planned = res.get("epochs_run"), res.get("epochs")
+    early = f"{planned}회 중 {ran}회에서 멈춤: 더 돌려도 나아지지 않아서" if ran and planned and ran < planned else f"{planned}회 반복"
+    return (f"학습이 끝났습니다 ({early}, 기반 {res.get('base')}).\n"
             f"학습 도구가 잰 값: 정밀도 {res.get('precision', 0):.2f}, 재현율 {res.get('recall', 0):.2f}. "
             f"이 값만으로 판단하지 말고 '4 비교'에서 표준 모델과 비교하세요.")
 
