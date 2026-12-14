@@ -271,6 +271,9 @@ class MainWindow(QMainWindow):
         self.act_train = act("학습 창 열기...", "Ctrl+Shift+T", self.open_train_dialog)
         self.act_train.setToolTip("직접 모자이크해 둔 영상으로 탐지 모델을 가르치고, 비교하고, 쓸 모델을 고르는 창을 엽니다.")
         tm.addAction(self.act_train)
+        self.act_review = act("정답 확인 창 열기...", "Ctrl+Shift+L", self.open_review_dialog)
+        self.act_review.setToolTip("학습 자료의 장면마다 '가릴 곳' 표시가 맞는지 직접 보고, 틀린 것을 고치는 창을 엽니다.")
+        tm.addAction(self.act_review)
         e.addSeparator()
         e.addAction(self.act_brush)
         e.addAction(self.act_undo_stroke)
@@ -982,6 +985,12 @@ class MainWindow(QMainWindow):
         self.exclusions = []
         self._save_exclusions()
         self._update_overlay()
+
+    def open_review_dialog(self):
+        from .label_review_dialog import LabelReviewDialog
+        self._review_dialog = LabelReviewDialog(self)
+        self._review_dialog.show()
+        return self._review_dialog
 
     def open_train_dialog(self):
         """The training window (not modal: a training run takes hours, the app stays usable)."""

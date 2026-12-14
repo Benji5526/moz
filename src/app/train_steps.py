@@ -63,9 +63,11 @@ def cmd_train(env: dict, name: str, base: str, epochs: int, job_id: str) -> List
             "--progress-json", "--report-out", train_jobs.result_path(job_id)]
 
 
-def cmd_evaluate(env: dict, name: str, model: str, job_id: str) -> List[str]:
+def cmd_evaluate(env: dict, name: str, model: str, job_id: str, reviewed: bool = False) -> List[str]:
     cmd = [env["python_app"], os.path.join(env["home"], "training", "evaluate.py"), name, model, "--standard",
            "-o", train_jobs.result_path(job_id)]
+    if reviewed:                               # only the images whose regions somebody has confirmed by eye
+        cmd.append("--reviewed")
     big = os.path.join(env["home"], "models", "640m.onnx")
     if os.path.isfile(big):                    # compare against the better of the standard models when it is there
         cmd += ["--standard-model", big, "--standard-res", "640"]
@@ -217,11 +219,24 @@ def evaluate_summary_text(res: dict) -> str:
                      f"가장 길게 연달아 놓친 프레임 {m.get('longest_miss_run')}, 쓸데없는 상자 이미지당 {m.get('extra_per_image')}개")
     for n, v in (res.get("verdicts") or {}).items():
         lines.append(f"판정: {VERDICT_TEXT.get(v.get('result'), v.get('result'))}" + ("" if not v.get("reasons") else " - " + "; ".join(reason_text(r) for r in v["reasons"])))
+    truth = res.get("truth")
+    if truth:
+        lines.append(review_text(truth))
     val = res.get("validation") or {}
     lines.append("이 결과로 다른 영상에서도 잘 된다고 말할 수 있는가: " + ("예" if val.get("says_something_about_other_footage") else
                  "아니요 (" + {"time_blocks": "검증용이 학습한 영상에서 나왔습니다", "unknown": "검증 방식이 기록돼 있지 않습니다"}.get(
                      val.get("split"), f"학습에 쓰지 않은 영상이 {val.get('unseen_videos', 0)}개뿐입니다") + ")"))
     return "\n".join(lines)
+
+
+def review_text(truth: dict) -> str:
+    """How far the regions the models were judged against can be trusted."""
+    n, of = truth.get("checked_by_eye", 0), truth.get("images", 0)
+    if truth.get("used") == "checked images only":
+        return f"채점 기준: 직접 확인한 장면 {n}장만 썼습니다 (그중 고친 장면 {truth.get('corrected', 0)}장)."
+    if not n:
+        return "채점 기준: 자동으로 만든 정답 그대로입니다. 아무도 눈으로 확인하지 않았으므로 숫자를 그대로 믿기 어렵습니다."
+    return f"채점 기준: 검증용 {of}장 전부 (그중 직접 확인한 장면은 {n}장). 확인한 장면만으로 비교하려면 아래 선택을 켜세요."
 
 
 def reason_text(reason: str) -> str:

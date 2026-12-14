@@ -17,6 +17,10 @@ the reference. For every model, in the order that matters:
 A candidate is only called better when it misses no more than the reference, covers no less (within 1 %) and its extra boxes
 stay within --max-extra per image above the reference. mAP is not used: it rewards tidy boxes, and a tidy box is not the goal.
 
+The labelled regions of a dataset made from a pair of videos were found by comparing two files; nobody has looked at them.
+--reviewed uses only the validation images checked by eye in the app's label review window (the report's "truth" says how
+many there are either way).
+
 What the numbers can and cannot say: they describe THIS validation set. With a dataset split by time blocks (see
 make_dataset.py) the validation frames come from the same videos as the training frames, so the result says nothing about other
 footage - the report states which kind of split it was and how many unseen videos it had."""
@@ -80,15 +84,18 @@ def _runs(flags) -> list:
     return out
 
 
-def evaluate(detector, images_dir: str, labels_dir: str, grow_frac: float = 0.25) -> dict:
-    """detector: anything with detect(bgr) -> boxes with .box. File names are <video>_<frame>.jpg (make_dataset.py)."""
+def evaluate(detector, images_dir: str, labels_dir: str, grow_frac: float = 0.25, only=None) -> dict:
+    """detector: anything with detect(bgr) -> boxes with .box. File names are <video>_<frame>.jpg (make_dataset.py).
+    only: a set of file stems - the other images are left out (the images somebody has checked, see src/label_review.py)."""
     regions = missed = extra = boxes = images = 0
     shares, seconds = [], 0.0
     per_video = {}
     for path in sorted(glob.glob(os.path.join(images_dir, "*.jpg"))):
+        stem = os.path.splitext(os.path.basename(path))[0]
+        if only is not None and stem not in only:
+            continue
         img = cv2.imread(path)
         h, w = img.shape[:2]
-        stem = os.path.splitext(os.path.basename(path))[0]
         truth = read_truth(os.path.join(labels_dir, stem + ".txt"), w, h)
         t0 = time.perf_counter()
         dets = [tuple(d.box) for d in detector.detect(img)]
@@ -164,6 +171,8 @@ def main(argv=None) -> int:
     ap.add_argument("--threshold", type=float, default=0.25)
     ap.add_argument("--grow", type=float, default=0.25, help="box growth per side before measuring coverage (the app's --det-expand)")
     ap.add_argument("--max-extra", type=float, default=0.5, help="extra boxes per image a candidate may have above the reference")
+    ap.add_argument("--reviewed", action="store_true",
+                    help="use only the validation images somebody has checked in the label review window (regions confirmed by eye)")
     ap.add_argument("--device", default="auto")
     ap.add_argument("-o", "--output", help="also write the report to this JSON file")
     a = ap.parse_args(argv)
@@ -171,11 +180,18 @@ def main(argv=None) -> int:
     images, labels = os.path.join(base, "images", "val"), os.path.join(base, "labels", "val")
     if not glob.glob(os.path.join(images, "*.jpg")):
         raise SystemExit(f"no validation images in {images}")
+    from src import label_review
+    c = label_review.counts(base, "val")
+    truth = {"checked_by_eye": c["checked"], "corrected": c["edited"], "excluded": c["excluded"], "images": c["images"] - c["excluded"],
+             "used": "checked images only" if a.reviewed else "all images"}
+    a.only = label_review.checked_stems(base, "val") if a.reviewed else None
+    if a.reviewed and not a.only:
+        raise SystemExit("no validation image has been checked yet: open the label review window first, or leave out --reviewed")
     from src.gpu_queue import GpuLock
     with GpuLock("model comparison " + a.name, on_wait=lambda h: print(f"waiting for the GPU: in use by {h.get('what')}", flush=True)):
         results = _run_models(a, images, labels)
     names = list(results)
-    report = {"dataset": a.name, "validation": split_note(base), "threshold": a.threshold, "grow": a.grow, "reference": names[0] if names else None,
+    report = {"dataset": a.name, "validation": split_note(base), "truth": truth, "threshold": a.threshold, "grow": a.grow, "reference": names[0] if names else None,
               "models": results,
               "verdicts": {n: verdict(results[n], results[names[0]], a.max_extra) for n in names[1:]}}
     text = json.dumps(report, indent=1, ensure_ascii=False)
@@ -191,10 +207,10 @@ def _run_models(a, images: str, labels: str) -> dict:
     results = {}
     if a.standard:
         det = NudenetDetector(a.threshold, model_path=a.standard_model, resolution=a.standard_res, device=a.device)
-        results["standard NudeNet" + (f" ({os.path.basename(a.standard_model)})" if a.standard_model else "")] = evaluate(det, images, labels, a.grow)
+        results["standard NudeNet" + (f" ({os.path.basename(a.standard_model)})" if a.standard_model else "")] = evaluate(det, images, labels, a.grow, a.only)
     for m in a.models:
         det = NudenetDetector(a.threshold, model_path=m, device=a.device)
-        results[os.path.basename(os.path.dirname(os.path.abspath(m))) + "/" + os.path.basename(m)] = evaluate(det, images, labels, a.grow)
+        results[os.path.basename(os.path.dirname(os.path.abspath(m))) + "/" + os.path.basename(m)] = evaluate(det, images, labels, a.grow, a.only)
     return results
 
 

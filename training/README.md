@@ -75,6 +75,13 @@ Ultralytics는 AGPL-3.0이다. 이 폴더의 스크립트와 여기서 만든 �
 
        .venv\Scripts\python.exe training\evaluate.py 이름 모델.onnx --standard -o logs\eval_이름.json
 
+   **정답을 눈으로 확인하기.** 자료의 '가릴 곳' 표시는 두 영상을 비교해 자동으로 만든 것이라 아무도 본 적이 없다.
+   앱의 '학습 > 정답 확인 창 열기'(Ctrl+Shift+L, 학습 창의 '4 비교' 탭에도 단추가 있다)에서 장면마다 상자를 겹쳐 보고
+   맞으면 Enter, 틀리면 고치고(끌어서 새 상자, 눌러서 선택, 끌어서 이동, 모서리로 크기, Delete로 지움) Enter, 판단하기
+   어려운 장면은 X로 뺀다. 기록은 자료 폴더에 남는다: `review.json`(장면별 상태), `labels_auto/`(처음 고치기 전의 자동
+   정답), `excluded/`(뺀 장면: 학습도 비교도 보지 않는다). `evaluate.py --reviewed`(학습 창에서는 '내가 확인한 장면만으로
+   비교')는 확인한 검증용 장면만 쓴다. 보고서의 `truth`에 확인한 장면 수가 적힌다.
+
    중요한 순서대로 본다.
    - `missed_regions`: 탐지가 하나도 닿지 않은 정답 영역. 그대로 드러나는 곳이다.
    - `coverage_mean`, `regions_covered_under_90pct`: 앱이 상자를 넓힌 뒤(`--grow`, 기본 0.25) 정답 영역이 얼마나 덮이는가.

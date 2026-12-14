@@ -8,10 +8,11 @@ import os
 from typing import Optional
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout, QHeaderView, QInputDialog, QLabel,
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout, QHeaderView, QInputDialog, QLabel,
                                QLineEdit, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QTableWidget, QTableWidgetItem,
                                QTabWidget, QVBoxLayout, QWidget)
 
+from src import label_review as review
 from src import model_registry as registry
 from src import train_jobs
 
@@ -254,6 +255,16 @@ class TrainDialog(QDialog):
         v = QVBoxLayout(w)
         v.addWidget(_note("방금 학습한 모델과 지금 쓰는 표준 모델을 같은 검증용 이미지로 돌려 비교합니다. 가장 중요한 것은 '놓친 영역'입니다. "
                           "놓친 것이 표준 모델보다 많으면 다른 수치가 좋아도 '더 나쁨'으로 판정합니다."))
+        v.addWidget(_note("검증용 이미지의 '가릴 곳' 표시는 두 영상을 비교해 자동으로 만든 것이라 틀린 것이 섞여 있습니다. '정답 확인하기'에서 "
+                          "장면을 직접 보고 맞는지 확인하거나 고치면, 그 장면만으로 비교해서 믿을 수 있는 숫자를 얻을 수 있습니다."))
+        self.review_btn = QPushButton("정답 확인하기 (장면을 직접 보고 고치기)...")
+        self.review_btn.clicked.connect(self.open_review)
+        v.addWidget(self.review_btn)
+        self.review_state = _note("")
+        v.addWidget(self.review_state)
+        self.ev_reviewed = QCheckBox("내가 확인한 장면만으로 비교")
+        self.ev_reviewed.setToolTip("켜면 '정답 확인하기'에서 확인하거나 고친 검증용 장면만 써서 비교합니다. 확인한 장면이 적으면 숫자가 크게 흔들립니다.")
+        v.addWidget(self.ev_reviewed)
         self.ev_btn = QPushButton("방금 학습한 모델을 표준 모델과 비교")
         self.ev_btn.clicked.connect(self.start_evaluate)
         v.addWidget(self.ev_btn)
@@ -274,8 +285,29 @@ class TrainDialog(QDialog):
         if t is None:
             self.error.setText("끝난 학습이 없습니다. '3 학습'을 먼저 하세요.")
             return
-        self._start("evaluate", lambda jid: steps.cmd_evaluate(self.env, t["dataset"], t["model"], jid), f"모델 비교 ({t['dataset']})",
-                    {"train_job": t["job"], "model": t["model"]})
+        reviewed = self.ev_reviewed.isChecked()
+        if reviewed and not review.checked_stems(review.dataset_dir(t["dataset"]), "val"):
+            self.error.setText("확인한 검증용 장면이 아직 없습니다. '정답 확인하기'에서 먼저 확인하거나, 선택을 끄고 비교하세요.")
+            return
+        self._start("evaluate", lambda jid: steps.cmd_evaluate(self.env, t["dataset"], t["model"], jid, reviewed),
+                    f"모델 비교 ({t['dataset']})", {"train_job": t["job"], "model": t["model"], "reviewed": reviewed})
+
+    def open_review(self):
+        """The label review window, on the dataset of the last training (or the one chosen for training)."""
+        from .label_review_dialog import LabelReviewDialog
+        t = self._last_trained()
+        self._review_dialog = LabelReviewDialog(self, (t or {}).get("dataset") or self.tr_name.currentText())
+        self._review_dialog.show()
+        return self._review_dialog
+
+    def _show_review_state(self):
+        t = self._last_trained()
+        name = (t or {}).get("dataset") or self.tr_name.currentText()
+        if not name:
+            self.review_state.setText("")
+            return
+        c = review.counts(review.dataset_dir(name), "val")
+        self.review_state.setText(f"자료 '{name}'의 검증용 {c['images']}장 중 직접 확인한 장면: {c['checked']}장 (고침 {c['edited']}, 뺌 {c['excluded']})")
 
     # ------------------------------------------------------------------ 5. models
     def _build_models(self):
@@ -439,6 +471,8 @@ class TrainDialog(QDialog):
                 self.log.verticalScrollBar().setValue(self.log.verticalScrollBar().maximum())
         self._show_results()
         self._fill_videos()
+        if self.tabs.currentIndex() == 3:
+            self._show_review_state()
         names = steps.datasets()
         if names != [self.tr_name.itemText(i) for i in range(self.tr_name.count())]:
             cur = self.tr_name.currentText()
